@@ -239,7 +239,7 @@ Chi tiết: mục 8 của [docs/project_plan.md](docs/project_plan.md).
 ## Hình cho mục RQ2 (phần C)
 
 ```powershell
-.env\Scripts\python.exe -m src.rq2_figures
+.\venv\Scripts\python.exe -m src.rq2_figures
 ```
 
 Vẽ `reports/figures/rq2_rules_vs_tokens.png` từ `reports/semantic_alignment.json` và `reports/figures/rq2_order_prediction.png` từ `reports/sequence_order.json` (cả hai file JSON do `src.semantic_alignment` và `src.sequence_order` sinh; không tính lại số liệu).
