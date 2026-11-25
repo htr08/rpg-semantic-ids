@@ -99,16 +99,17 @@ Lift bị chặn trên bởi 1 / max(sup(X), sup(Y)); ở các luật đứng đ
 
 Luật cấp item phủ ít user (39,1%) nhưng vượt Popularity cùng kích thước rõ rệt (0,139 so với 0,033). Luật danh mục phủ toàn bộ user, luật thương hiệu phủ 67,6%. So với Popularity cùng kích thước, luật cấp nhóm vượt nhẹ ở thương hiệu (+0,010) và d = 4 (+0,042), không vượt ở d = 2 và d = 3; chênh lệch chưa được kiểm định thống kê. Hit rate chỉ tính trên user được phủ và có item validation thuộc ít nhất một nhóm (cấp thương hiệu: 13.197 user), và hậu quả được tính cả khi nhóm đã có trong lịch sử.
 
-**AR-Rec.** AR-Rec xếp hạng hậu quả của các luật có tiền đề nằm trong lịch sử user theo confidence × lift, bổ sung Popularity khi thiếu. Cấu hình được chọn trên validation từ lưới 105 cấu hình: |X ∪ Y| = 2, min_support = 0,0001 (đếm tối thiểu 3 user), min_confidence = 0,05, 84.883 luật. Bảng dưới chấm cấu hình này một lần trên test; ItemKNN là cài đặt lại theo RecBole với sai khác bằng 0 so với số đã lưu (nguồn `arrec_vs_itemknn.md`, toàn catalog, giữ item đã xem).
+**AR-Rec.** AR-Rec xếp hạng hậu quả của các luật có tiền đề nằm trong lịch sử user theo confidence × lift, bổ sung Popularity khi thiếu. Cấu hình được chọn trên validation từ lưới 105 cấu hình: |X ∪ Y| = 2, min_support = 0,0001 (đếm tối thiểu 3 user), min_confidence = 0,05, 84.883 luật. Bảng dưới chấm cấu hình này một lần trên test. ItemKNN có hai bản: bản mặc định (k = 100, shrink = 0, cài lại theo RecBole, sai khác bằng 0 so với số đã lưu) và bản chọn trên validation từ lưới k ∈ {50, 100, 200} × shrink ∈ {0, 10, 50, 100, 200} theo cùng tiêu chí với AR-Rec (k = 50, shrink = 50), để AR-Rec không chỉ được đặt cạnh một mô hình chưa tinh chỉnh (nguồn `arrec_vs_itemknn.md`, toàn catalog, giữ item đã xem).
 
 **Bảng 5.1c. AR-Rec và ItemKNN (test).**
 
 | Mô hình | Recall@10 | NDCG@10 | Coverage@10 | Long-tail@10 |
 |---|---:|---:|---:|---:|
-| ItemKNN | 0,0444 | 0,0232 | 0,984 | 0,725 |
+| ItemKNN (mặc định) | 0,0444 | 0,0232 | 0,984 | 0,725 |
+| ItemKNN (chọn trên validation) | 0,0548 | 0,0285 | 0,978 | 0,351 |
 | AR-Rec | 0,0562 | 0,0310 | 0,235 | 0,123 |
 
-Hiệu NDCG@10 theo user (AR-Rec − ItemKNN) là +0,0078, khoảng tin cậy 95% [+0,0061; +0,0094], p = 1,05 × 10⁻²⁰. AR-Rec có luật khớp cho 94,8% user ở test. Cấu hình được chọn trên validation nên chênh lệch ở validation (+0,0075) có thể lạc quan; test không dùng để chọn cấu hình nên chênh lệch +0,0078 không chịu thiên lệch do chọn. Tham chiếu: SASRec-BCE đạt 0,0224 ± 0,0002 và RPG (code gốc, 3 seed) đạt 0,0420 ± 0,0018 (`decisions.md`, `experiments/log.csv`).
+Hiệu NDCG@10 theo user (AR-Rec − ItemKNN) là +0,0078 so với bản mặc định (khoảng tin cậy 95% [+0,0061; +0,0094], p = 1,05 × 10⁻²⁰) và +0,0024 so với bản chọn trên validation ([+0,0009; +0,0040], p = 2,3 × 10⁻³); hiệu Recall@10 là +0,0118 (p = 2,6 × 10⁻¹⁵) và +0,0014 ([−0,0012; +0,0041], p = 0,295). AR-Rec có luật khớp cho 94,8% user ở test. Test không dùng để chọn cấu hình nên các hiệu này không chịu thiên lệch do chọn. Tham chiếu: SASRec-BCE đạt 0,0224 ± 0,0002 và RPG (code gốc, 3 seed) đạt 0,0420 ± 0,0018 (`decisions.md`, `experiments/log.csv`).
 
 **Đối chiếu luật với semantic ID.** Với mỗi mức min_support, lấy các cặp item của 200 luật 1 item ⇒ 1 item có lift cao nhất (ở 0,002 chỉ có 102 cặp), đếm số vị trí token OPQ trùng nhau của mỗi cặp, rồi so với cặp ngẫu nhiên chọn đều trong catalog và với kiểm định hoán vị hàng ID giữa các item có mặt trong cặp (giữ nguyên bậc từng item). Ngưỡng "nhiều token chung" là t = 2, số nhỏ nhất để không quá 5% cặp ngẫu nhiên có ≥ t token chung (nguồn `semantic_alignment.md`).
 
@@ -122,7 +123,7 @@ Hiệu NDCG@10 theo user (AR-Rec − ItemKNN) là +0,0078, khoảng tin cậy 95
 
 p-value nhỏ nhất đo được là 1/(1 + 5000) do kiểm định dùng 5000 hoán vị. Tách theo thương hiệu ở min_support = 0,001: 89 cặp cùng thương hiệu có trung bình 1,112 token chung, 19 cặp khác thương hiệu 0,368 và 92 cặp thiếu thương hiệu 0,489. Đối chứng hoán vị trong từng (thương hiệu, nhóm tần suất) cho cặp cùng thương hiệu có p = 0,0002 (trung bình) ở 0,001 và 0,0034 ở 0,002, nhưng p = 0,41 ở 0,0005 (34 cặp), tức ở mức thấp nhất chưa phân biệt được với việc dùng chung thương hiệu và tần suất. Hai nhóm còn lại chưa có đối chứng riêng.
 
-**Kết luận mục 5.1 (RQ2).** Token OPQ phản ánh luật mua kèm ở mức yếu: ở min_support = 0,001, 200 cặp lift cao nhất có trung bình 0,755 token chung trên 32 vị trí so với 0,145 ở cặp ngẫu nhiên (0,185 khi hoán vị), và chỉ 15,5% cặp có ≥ 2 token chung (so với 1,0% ngẫu nhiên, p ≈ 2 × 10⁻⁴), nên 84,5% trong 200 cặp có lift cao nhất không chia sẻ ≥ 2 token trong semantic ID (chênh lệch so với ngẫu nhiên gấp khoảng 16 lần nhưng mức tuyệt đối thấp); AR-Rec trên luật 1 item ⇒ 1 item vượt Popularity 0,0294 NDCG@10 ở validation (sai số chuẩn 0,00105; `ar_rec_sweep.md`) và vượt ItemKNN 0,0078 ở test (p ≈ 1 × 10⁻²⁰) dù chỉ phủ 23,5% catalog trong top-10, nên tín hiệu đồng xuất hiện có giá trị dự báo trong khi semantic ID chia sẻ tín hiệu đó ở mức thấp. Căn cứ này ủng hộ việc chốt nâng cấp chính (semantic ID có tín hiệu hành vi) ở Cổng 3.
+**Kết luận mục 5.1 (RQ2).** Token OPQ phản ánh luật mua kèm ở mức yếu: ở min_support = 0,001, 200 cặp lift cao nhất có trung bình 0,755 token chung trên 32 vị trí so với 0,145 ở cặp ngẫu nhiên (0,185 khi hoán vị), và chỉ 15,5% cặp có ≥ 2 token chung (so với 1,0% ngẫu nhiên, p ≈ 2 × 10⁻⁴), nên 84,5% trong 200 cặp có lift cao nhất không chia sẻ ≥ 2 token trong semantic ID (chênh lệch so với ngẫu nhiên gấp khoảng 16 lần nhưng mức tuyệt đối thấp); AR-Rec trên luật 1 item ⇒ 1 item vượt Popularity 0,0294 NDCG@10 ở validation (sai số chuẩn 0,00105; `ar_rec_sweep.md`) và vượt ItemKNN mặc định 0,0078 và ItemKNN đã chọn trên validation 0,0024 NDCG@10 ở test (p ≈ 1 × 10⁻²⁰ và 2 × 10⁻³; Recall@10 không còn khác biệt có ý nghĩa với bản đã chọn) dù chỉ phủ 23,5% catalog trong top-10 so với 97,8–98,4% của ItemKNN, nên tín hiệu đồng xuất hiện có giá trị dự báo trong khi semantic ID chia sẻ tín hiệu đó ở mức thấp. Căn cứ này ủng hộ việc chốt nâng cấp chính (semantic ID có tín hiệu hành vi) ở Cổng 3.
 
 ### 5.2. PrefixSpan và mẫu tuần tự
 
@@ -144,16 +145,27 @@ Số mẫu có thể lớn hơn hoặc nhỏ hơn số tập không thứ tự v
 
 | Cách xác định thứ tự | Đếm tối thiểu | Số cặp | Tỉ lệ hướng ≥ 80% | Kỳ vọng nếu ngẫu nhiên | Cặp có ý nghĩa (BH, FDR 0,05) | Hướng trùng thứ tự thời gian item |
 |---|---:|---:|---:|---:|---:|---:|
-| theo chuỗi | 12 | 7.070 | 0,747 | 0,017 | 5.506 (77,9%) | 0,94 |
-| theo chuỗi | 23 | 1.423 | 0,623 | 0,001 | 1.050 (73,8%) | 0,88 |
-| chặt | 12 | 6.171 | 0,778 | 0,018 | 4.889 (79,2%) | 0,97 |
-| chặt | 23 | 968 | 0,744 | 0,002 | 776 (80,2%) | 0,95 |
+| theo chuỗi | 12 | 7.070 | 0,747 | 0,017 | 5.506 (77,9%) | 0,96 |
+| theo chuỗi | 23 | 1.423 | 0,623 | 0,001 | 1.050 (73,8%) | 0,90 |
+| chặt | 12 | 6.171 | 0,778 | 0,018 | 4.889 (79,2%) | 0,98 |
+| chặt | 23 | 968 | 0,744 | 0,002 | 776 (80,2%) | 0,96 |
 
-"Hướng trùng thứ tự thời gian item" là tỉ lệ cặp có ý nghĩa mà hướng trùng với việc item có mốc review trung vị sớm hơn đứng trước. Khi phân tầng theo khoảng cách mốc trung vị (đếm tối thiểu 12, thứ tự chặt), tỉ lệ cặp có hướng ≥ 80% tăng từ 0,478 (0–30 ngày) lên 0,874 (30–90 ngày), 0,952 (90–365 ngày) và 0,998 (từ 365 ngày). Ở nhóm user nhẹ (độ dài train ≤ 19) chỉ còn 368 cặp đạt đếm tối thiểu 12 (so với 7.070) và 104 cặp đạt 23 (so với 1.423), nên không so trực tiếp tập cặp; tỉ lệ hướng ≥ 80% là 0,622 (đếm 12) và 0,692 (đếm 23), so với 0,747 và 0,623 ở mọi user.
+"Hướng trùng thứ tự thời gian item" là tỉ lệ cặp có ý nghĩa mà hướng trùng với việc item có mốc review trung vị sớm hơn đứng trước. Khi phân tầng theo khoảng cách mốc trung vị (đếm tối thiểu 12, thứ tự chặt), tỉ lệ cặp có hướng ≥ 80% tăng từ 0,472 (0–30 ngày) lên 0,880 (30–90 ngày), 0,960 (90–365 ngày) và 1,000 (từ 365 ngày). Ở nhóm user nhẹ (độ dài train ≤ 19) chỉ còn 368 cặp đạt đếm tối thiểu 12 (so với 7.070) và 104 cặp đạt 23 (so với 1.423), nên không so trực tiếp tập cặp; tỉ lệ hướng ≥ 80% là 0,622 (đếm 12) và 0,692 (đếm 23), so với 0,747 và 0,623 ở mọi user.
 
-**Giá trị dự báo của thứ tự (validation, AR-Rec 1 item ⇒ 1 item, đếm tối thiểu 3).** Luật thuận (a trước b thì a ⇒ b) cho NDCG@10 0,0385 so với 0,0373 của luật không thứ tự (hiệu +0,0013, khoảng tin cậy 95% [−0,0001; +0,0027], p = 0,078); luật ngược (a trước b thì b ⇒ a) cho 0,0154, thấp hơn luật thuận 0,0231 (p ≈ 2 × 10⁻⁹³). Ở đếm tối thiểu 12, hiệu thuận − không thứ tự là −0,0001 (p = 0,92).
+**Giá trị dự báo của thứ tự (validation, AR-Rec 1 item ⇒ 1 item, đếm tối thiểu 3).** Mọi biến thể dùng cùng tập luật ứng viên và chỉ khác trọng số: "không thứ tự" dùng số đếm {a, b}, "thuận" dùng số user có a trước b cho luật a ⇒ b, "ngược" dùng số user có b trước a (đối chứng).
 
-**Kết luận mục 5.2.** Thứ tự mua mang thông tin về hướng của cặp (ở min_support = 0,0005, 74,7% cặp phổ biến có hướng ≥ 80% theo thứ tự theo chuỗi và 77,8% theo thứ tự chặt, so với kỳ vọng 1,7–1,8% nếu ngẫu nhiên) nhưng hướng này chủ yếu trùng với việc item nào xuất hiện sớm hơn (94% cặp có ý nghĩa ở min_support = 0,0005, 88% ở 0,001; tỉ lệ cặp có hướng rõ tăng theo khoảng cách thời gian giữa hai item) và luật thuận theo chuỗi không cải thiện có ý nghĩa thống kê so với luật không thứ tự (+0,0013 NDCG@10, p = 0,078) trong khi phủ ít user hơn (79,9% so với 91,9%; luật thuận chặt chỉ phủ 59,0% và thấp hơn 0,0184).
+**Bảng 5.2c. AR-Rec có hướng so với không thứ tự (validation, đếm tối thiểu 3).**
+
+| Biến thể | User có luật | NDCG@10 | NDCG@10, nhãn trùng ngày | NDCG@10, nhãn muộn hơn |
+|---|---:|---:|---:|---:|
+| không thứ tự | 91,9% | 0,0373 | 0,0519 | 0,0240 |
+| thuận (theo chuỗi) | 90,6% | 0,0418 | 0,0607 | 0,0246 |
+| thuận (chặt) | 89,5% | 0,0283 | 0,0342 | 0,0229 |
+| ngược (theo chuỗi) | 90,6% | 0,0213 | 0,0248 | 0,0182 |
+
+Luật thuận theo chuỗi cao hơn luật không thứ tự 0,0045 NDCG@10 (khoảng tin cậy 95% [+0,0034; +0,0056], p = 4,4 × 10⁻¹⁶; ở đếm tối thiểu 12: +0,0024, p = 1,6 × 10⁻⁹) và cao hơn luật ngược 0,0204. Mức tăng tập trung ở user có nhãn validation trùng ngày với item train cuối (10.662 / 22.363 user), nơi thứ tự do quy tắc phá hòa theo ASIN quyết định (0,0607 so với 0,0519); ở user có nhãn muộn hơn, hai biến thể gần bằng nhau (0,0246 so với 0,0240). Khi hoán vị ngẫu nhiên thứ tự các item trùng ngày, NDCG@10 của luật thuận giảm còn 0,0346–0,0354, thấp hơn luật không thứ tự (0,0373), và luật ngược tăng lên 0,0300–0,0311. Luật thuận chặt (loại cặp trùng ngày) thấp hơn luật không thứ tự 0,0090, nhưng bỏ toàn bộ cặp trùng ngày (55,9% tương tác train).
+
+**Kết luận mục 5.2.** Thứ tự mua mang thông tin về hướng của cặp (ở min_support = 0,0005, 74,7% cặp phổ biến có hướng ≥ 80% theo thứ tự theo chuỗi và 77,8% theo thứ tự chặt, so với kỳ vọng 1,7–1,8% nếu ngẫu nhiên) nhưng hướng này chủ yếu trùng với việc item nào xuất hiện sớm hơn (96% cặp có ý nghĩa ở min_support = 0,0005, 90% ở 0,001), và mức cải thiện +0,0045 NDCG@10 của luật thuận so với không thứ tự đến chủ yếu từ user có nhãn trùng ngày, nơi quy tắc phá hòa theo ASIN quyết định thứ tự, nên chưa chứng minh được thứ tự mua có thêm thông tin dự báo.
 
 **Hạn chế.** Phép đo hướng chỉ cho thấy tương quan với thời điểm review, chưa tách hành vi mua kèm khỏi thời điểm item xuất hiện hoặc thói quen review theo đợt; ở min_support = 0,0005, 1% user (224 user) đóng góp 75,4% lượt (user, cặp) của các cặp có hướng ≥ 80% nên số đếm ≥ 12 không tương đương 12 user độc lập về hành vi. Luật tuần tự có lift và gộp item lên cấp danh mục cho mẫu tuần tự chưa được thực hiện.
 ### 5.3. Nâng cấp chính: semantic ID có tín hiệu hành vi
