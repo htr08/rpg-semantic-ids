@@ -3,14 +3,17 @@
 Bốn phần, đều chạy trên CPU, không train:
 
 - ``scatter``: từ ``reports/rq1/rq1_cluster_summary.csv`` và ``reports/rq1/rq1_runs.csv`` vẽ NDCG@10 (trung bình ± độ
-  lệch chuẩn 3 seed) theo từng độ đo cụm, kèm hệ số Spearman. Không cần dữ liệu nào khác.
-- ``levels``: theo từng vị trí mã j của mỗi biến thể: entropy codebook, AMI với danh mục lá, AMI giữa mã ở vị trí j và
-  j − 1 (mức phụ thuộc giữa hai vị trí liền nhau), và độ thuần láng giềng @k khi chỉ dùng L mã đầu. Giả thuyết cần kiểm
-  tra: mã RQ ở tầng sau phụ thuộc tầng trước và mang ít thông tin, không hợp với 32 đầu dự đoán độc lập của RPG.
-- ``collisions``: các nhóm item trùng nguyên ID, kèm tên, thương hiệu, danh mục, độ dài mô tả, embedding có trùng hẳn
-  không, để tìm nguyên nhân.
-- ``project``: chiếu embedding PCA 128 chiều xuống 2 chiều (PCA, và UMAP nếu cài ``umap-learn``), tô màu theo danh mục
-  lá và theo mã ở vị trí đầu của từng biến thể.
+  lệch chuẩn qua các seed) theo từng độ đo cụm, kèm Spearman và p hoán vị chính xác. Chỉ để mô tả: với 4 biến thể, p
+  hai phía nhỏ nhất có thể là 2/24 ≈ 0,083. Không cần dữ liệu nào khác.
+- ``levels``: theo từng vị trí mã j của mỗi biến thể: entropy codebook, AMI với danh mục lá, mức phụ thuộc vào các vị
+  trí trước (AMI với vị trí j − 1, với vị trí 0 và với tổ hợp mọi mã 0..j − 1), và độ thuần láng giềng @k khi chỉ dùng
+  L mã đầu. Câu hỏi: mã RQ tầng sau có phụ thuộc tầng trước và có mang thông tin danh mục không. Các số này chỉ mô tả,
+  không chứng minh nguyên nhân RQ thua.
+- ``collisions``: các nhóm item trùng nguyên ID, kèm tên, thương hiệu, danh mục, độ dài mô tả, cosine embedding với
+  item đầu nhóm và các trường văn bản khác nhau trong nhóm, để tìm nguyên nhân.
+- ``project``: hình 2D tô màu theo danh mục lá và theo mã ở vị trí đầu của từng biến thể. PCA chạy trên embedding gốc
+  768 chiều chưa whiten (PC1–2, chưa xoay); UMAP (nếu cài ``umap-learn``) chạy trên embedding PCA 128 chiều có whiten.
+  Hai hình chỉ để minh họa, không dùng để so chất lượng gom cụm giữa các biến thể.
 
 Quy ước như ``src/cluster_metrics.py``: mảng ID (N, 32), hàng i ↔ item_id i + 1. Dòng lệnh::
 
@@ -23,7 +26,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import json
+import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -65,58 +70,116 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 
 # --- 1. Hình phân tán độ đo cụm ↔ NDCG@10 ---
 
+def _ranks(values: Sequence[float]) -> np.ndarray:
+    from scipy.stats import rankdata
+
+    return rankdata(np.asarray(values, dtype=float))
+
+
+def spearman_exact(x: Sequence[float], y: Sequence[float], max_n: int = 8) -> tuple[float, float]:
+    """(ρ Spearman, p hai phía bằng hoán vị chính xác) cho n nhỏ.
+
+    p = tỉ lệ hoán vị của ``y`` có |ρ| ≥ |ρ quan sát|. Với n = 4 chỉ có 24 hoán vị: ρ = 0,8 cho p = 8/24 ≈ 0,33 và
+    p nhỏ nhất có thể là 2/24 ≈ 0,083 (xấp xỉ t của ``scipy.stats.spearmanr`` cho 0,20, quá lạc quan với n này).
+    Báo lỗi khi n < 3 hoặc n > ``max_n`` (n! hoán vị).
+    """
+    rx, ry = _ranks(x), _ranks(y)
+    n = len(rx)
+    if n != len(ry) or n < 3:
+        raise ValueError(f"cần cùng độ dài và ít nhất 3 điểm, nhận {len(rx)} và {len(ry)}")
+    if n > max_n:
+        raise ValueError(f"n = {n} > {max_n}: quá nhiều hoán vị để tính chính xác")
+
+    def rho(a, b):
+        a, b = a - a.mean(), b - b.mean()
+        den = math.sqrt(float((a * a).sum() * (b * b).sum()))
+        return float((a * b).sum() / den) if den else float("nan")
+
+    observed = rho(rx, ry)
+    perms = list(itertools.permutations(ry))
+    hits = sum(abs(rho(rx, np.array(p))) >= abs(observed) - 1e-12 for p in perms)
+    return observed, hits / len(perms)
+
+
 def scatter_table(cluster_rows: list[dict], run_rows: list[dict],
                   metrics: Sequence[tuple[str, str]] = SCATTER_METRICS) -> tuple[list[dict], dict]:
-    """Ghép độ đo cụm với NDCG@10 theo biến thể. Trả về (bảng, Spearman theo độ đo).
+    """Ghép độ đo cụm với NDCG@10 theo biến thể. Trả về (bảng, {độ đo: {"rho", "p", "n"}}).
 
-    Bảng: một dòng mỗi biến thể có cả hai loại số, gồm ndcg_mean, ndcg_std (ddof = 1), n_seed và các cột độ đo.
+    Bảng: một dòng mỗi biến thể có cả hai loại số, gồm ndcg_mean, ndcg_std (ddof = 1), n_seed, platform (nếu
+    ``run_rows`` có cột này), n_visited_mean (nếu có cột ``n_visited_items``) và các cột độ đo. Báo lỗi nếu một cặp
+    (variant, seed) xuất hiện hai lần, hoặc số seed giữa các biến thể khác nhau hay nhỏ hơn 2.
     """
-    from scipy.stats import spearmanr
-
-    by_variant = defaultdict(list)
+    by_variant, seen = defaultdict(list), set()
     for r in run_rows:
-        by_variant[r["variant"]].append(float(r["test_ndcg10"]))
+        key = (r["variant"], str(r.get("seed", "")))
+        if key in seen:
+            raise ValueError(f"(variant, seed) = {key} xuất hiện hơn một lần trong file run")
+        seen.add(key)
+        by_variant[r["variant"]].append(r)
     cluster = {r["variant"]: r for r in cluster_rows}
+    order = [x for x in VARIANT_ORDER if x in cluster and x in by_variant] + \
+        sorted(set(cluster) & set(by_variant) - set(VARIANT_ORDER))
+    n_seeds = {v: len(by_variant[v]) for v in order}
+    if len(set(n_seeds.values())) > 1 or min(n_seeds.values(), default=0) < 2:
+        raise ValueError(f"số seed mỗi biến thể phải bằng nhau và ≥ 2, nhận {n_seeds}")
     table = []
-    for v in [x for x in VARIANT_ORDER if x in cluster and x in by_variant] + \
-             sorted(set(cluster) & set(by_variant) - set(VARIANT_ORDER)):
-        vals = np.array(by_variant[v])
-        row = {"variant": v, "ndcg_mean": float(vals.mean()),
-               "ndcg_std": float(vals.std(ddof=1)) if len(vals) > 1 else float("nan"), "n_seed": len(vals)}
+    for v in order:
+        runs = by_variant[v]
+        vals = np.array([float(r["test_ndcg10"]) for r in runs])
+        row = {"variant": v, "ndcg_mean": float(vals.mean()), "ndcg_std": float(vals.std(ddof=1)),
+               "n_seed": len(vals), "platform": "/".join(sorted({r.get("platform") or "" for r in runs})).strip("/")}
+        if all(r.get("n_visited_items") not in (None, "") for r in runs):
+            row["n_visited_mean"] = float(np.mean([float(r["n_visited_items"]) for r in runs]))
         for col, _ in metrics:
             row[col] = float(cluster[v][col])
         table.append(row)
-    rho = {}
+    stats = {}
     for col, _ in metrics:
         if len(table) >= 3:
-            rho[col] = float(spearmanr([r[col] for r in table], [r["ndcg_mean"] for r in table])[0])
+            r_, p_ = spearman_exact([r[col] for r in table], [r["ndcg_mean"] for r in table])
         else:
-            rho[col] = float("nan")
-    return table, rho
+            r_, p_ = float("nan"), float("nan")
+        stats[col] = {"rho": r_, "p": p_, "n": len(table)}
+    return table, stats
 
 
-def plot_scatter(table: list[dict], rho: dict, out_png: Path,
+def _same_ranking(table: list[dict], metrics: Sequence[tuple[str, str]]) -> bool:
+    orders = {tuple(np.argsort([-r[col] for r in table], kind="stable")) for col, _ in metrics}
+    return len(orders) == 1
+
+
+def plot_scatter(table: list[dict], stats: dict, out_png: Path,
                  metrics: Sequence[tuple[str, str]] = SCATTER_METRICS) -> Path:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, len(metrics), figsize=(4.2 * len(metrics), 3.6), sharey=True)
+    fig, axes = plt.subplots(1, len(metrics), figsize=(4.2 * len(metrics), 4.0), sharey=True)
     axes = np.atleast_1d(axes)
     for ax, (col, label) in zip(axes, metrics):
         for r in table:
-            accent = r["variant"] == "rq"
-            ax.errorbar(r[col], r["ndcg_mean"], yerr=r["ndcg_std"], fmt="o", capsize=3,
-                        color="#185FA5" if accent else "#5F5E5A", ms=6)
+            ax.errorbar(r[col], r["ndcg_mean"], yerr=r["ndcg_std"], fmt="o", capsize=3, color="#5F5E5A", ms=6)
             ax.annotate(VARIANT_NAME.get(r["variant"], r["variant"]), (r[col], r["ndcg_mean"]),
                         textcoords="offset points", xytext=(6, 4), fontsize=9)
         ax.margins(x=0.15, y=0.12)
         ax.set_xlabel(label, fontsize=9)
-        ax.set_title(f"Spearman = {rho[col]:+.2f} (n = {len(table)})", fontsize=9)
+        s = stats[col]
+        ax.set_title(f"Spearman ρ = {s['rho']:+.2f}, p = {s['p']:.2f} (hoán vị chính xác, n = {s['n']})", fontsize=9)
         ax.grid(alpha=0.3)
-    axes[0].set_ylabel("NDCG@10 test (trung bình ± độ lệch chuẩn, 3 seed)", fontsize=9)
-    fig.suptitle("ID gom cụm tốt hơn thì NDCG cao hơn, trừ RQ thấp hơn cả token ngẫu nhiên", fontsize=11)
-    fig.tight_layout()
+    n_seed = table[0]["n_seed"] if table else 0
+    axes[0].set_ylabel(f"NDCG@10 test (trung bình ± độ lệch chuẩn, {n_seed} seed)", fontsize=9)
+    fig.suptitle(f"NDCG@10 theo độ đo cụm (n = {len(table)} biến thể, chỉ mô tả)", fontsize=11)
+    notes = []
+    if table and _same_ranking(table, metrics):
+        notes.append("Ba độ đo xếp các biến thể cùng một thứ tự nên ba hệ số là một bằng chứng, không phải ba.")
+    platforms = defaultdict(list)
+    for r in table:
+        platforms[r.get("platform") or "?"].append(VARIANT_NAME.get(r["variant"], r["variant"]))
+    if len(platforms) > 1:
+        notes.append("Nền tảng train: " + "; ".join(f"{', '.join(v)}: {k}" for k, v in sorted(platforms.items())) + ".")
+    if notes:
+        fig.text(0.01, 0.01, " ".join(notes), fontsize=8, color="#5F5E5A", ha="left", va="bottom")
+    fig.tight_layout(rect=(0, 0.06 if notes else 0, 1, 1))
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=200)
     plt.close(fig)
@@ -134,12 +197,32 @@ def position_dependence(ids) -> np.ndarray:
     return out
 
 
+def prefix_dependence(ids) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(AMI với vị trí 0, AMI với tổ hợp mã 0..j − 1, số tổ hợp khác nhau) theo vị trí j; phần tử 0 là NaN.
+
+    Mã RQ tầng j được tính từ phần dư sau mọi tầng trước, nên phụ thuộc cả tiền tố chứ không chỉ vị trí liền trước.
+    AMI đã trừ mức may rủi, nên khi tiền tố gần như riêng cho từng item (số tổ hợp ≈ số item) thì AMI về 0 với mọi
+    loại ID: cột số tổ hợp cho biết từ vị trí nào con số không còn đọc được.
+    """
+    arr = np.asarray(ids)
+    m = arr.shape[1]
+    first, prefix, groups = np.full(m, np.nan), np.full(m, np.nan), np.full(m, np.nan)
+    for j in range(1, m):
+        first[j] = M.ami(arr[:, 0].astype(str), arr[:, j])
+        _, inverse = np.unique(arr[:, :j], axis=0, return_inverse=True)
+        inverse = inverse.ravel()
+        groups[j] = int(inverse.max()) + 1
+        prefix[j] = M.ami(inverse.astype(str), arr[:, j])
+    return first, prefix, groups
+
+
 def level_diagnostics(ids_by_variant: dict, labels: Sequence, codebook_size: int = M.CODEBOOK_SIZE,
                       k: int = M.K_NEIGHBORS, prefix_lengths: Sequence[int] = PREFIX_LENGTHS,
                       seed: int = 0) -> tuple[list[dict], list[dict]]:
     """(theo vị trí, theo số mã đầu) cho mỗi biến thể.
 
-    Theo vị trí: entropy codebook chuẩn hóa, AMI với ``labels``, AMI với vị trí liền trước.
+    Theo vị trí: entropy codebook chuẩn hóa, AMI với ``labels``, AMI với vị trí liền trước, với vị trí 0, với tổ hợp
+    mọi mã trước (kèm số tổ hợp, xem ``prefix_dependence``).
     Theo số mã đầu L: độ thuần láng giềng @k khi chỉ dùng L mã đầu (bỏ qua L lớn hơn số vị trí).
     """
     per_pos, per_prefix = [], []
@@ -148,9 +231,12 @@ def level_diagnostics(ids_by_variant: dict, labels: Sequence, codebook_size: int
         arr = np.asarray(ids)
         entropy = M.codebook_entropy(arr, codebook_size)
         dep = position_dependence(arr)
+        first, prefix, groups = prefix_dependence(arr)
         for j in range(arr.shape[1]):
             per_pos.append({"variant": name, "position": j, "entropy": float(entropy[j]),
-                            "label_ami": M.ami(labels, arr[:, j]), "ami_with_previous": float(dep[j])})
+                            "label_ami": M.ami(labels, arr[:, j]), "ami_with_previous": float(dep[j]),
+                            "ami_with_first": float(first[j]), "ami_with_prefix": float(prefix[j]),
+                            "n_prefix_groups": "" if j == 0 else int(groups[j])})
         for length in prefix_lengths:
             if length > arr.shape[1]:
                 continue
@@ -168,13 +254,16 @@ def plot_levels(per_pos: list[dict], per_prefix: list[dict], out_png: Path) -> P
     colors = {"opq": "#888780", "pq": "#5F5E5A", "rq": "#185FA5", "random": "#B4B2A9"}
     fig, axes = plt.subplots(1, 4, figsize=(17, 3.6))
     panels = [("entropy", "Entropy codebook (chuẩn hóa)"), ("label_ami", "AMI với danh mục lá"),
-              ("ami_with_previous", "AMI với vị trí liền trước")]
+              ("ami_with_previous", "AMI với vị trí liền trước (liền), với vị trí 0 (đứt)")]
     variants = list(dict.fromkeys(r["variant"] for r in per_pos))
     for ax, (col, title) in zip(axes, panels):
         for v in variants:
             rows = [r for r in per_pos if r["variant"] == v]
             ax.plot([r["position"] for r in rows], [r[col] for r in rows], marker=".", lw=1.5 if v == "rq" else 1,
                     color=colors.get(v), label=VARIANT_NAME.get(v, v))
+            if col == "ami_with_previous" and all("ami_with_first" in r for r in rows):
+                ax.plot([r["position"] for r in rows], [r["ami_with_first"] for r in rows], ls="--",
+                        lw=1.5 if v == "rq" else 1, color=colors.get(v))
         ax.set_title(title, fontsize=10)
         ax.set_xlabel("Vị trí mã (0–31)", fontsize=9)
         ax.grid(alpha=0.3)
@@ -216,10 +305,24 @@ def _text(value) -> str:
     return "" if value is None else str(value).strip()
 
 
+def _cosine(a, b) -> float:
+    a, b = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+    den = float(np.linalg.norm(a) * np.linalg.norm(b))
+    return float(a @ b / den) if den else float("nan")
+
+
+def _differing_fields(metas: list[dict]) -> str:
+    """Các trường metadata có giá trị văn bản khác nhau giữa các item trong nhóm, ngăn bởi ``;``."""
+    keys = sorted({k for m in metas for k in m})
+    return ";".join(k for k in keys if len({_text(m.get(k)) for m in metas}) > 1)
+
+
 def collision_groups(ids_by_variant: dict, items: list[dict], emb=None) -> list[dict]:
     """Một dòng mỗi item nằm trong nhóm trùng nguyên ID, kèm thông tin để tìm nguyên nhân.
 
-    ``same_embedding`` = mọi item trong nhóm có embedding (trước PCA) giống hệt nhau; ``same_title`` tương tự cho tiêu đề.
+    ``same_embedding`` = mọi item trong nhóm có embedding (trước PCA) giống hệt nhau; ``cosine_to_first`` = cosine
+    embedding với item đầu nhóm; cả hai để trống khi không có ``emb``. ``same_title`` tương tự cho tiêu đề;
+    ``differing_fields`` = các trường metadata khác nhau trong nhóm.
     """
     out = []
     for name, ids in ids_by_variant.items():
@@ -232,8 +335,10 @@ def collision_groups(ids_by_variant: dict, items: list[dict], emb=None) -> list[
         for g in np.flatnonzero(counts > 1):
             members = np.flatnonzero(inverse == g)
             group_no += 1
-            titles = [_text((items[i].get("metadata") or {}).get("title")) for i in members]
-            same_emb = bool(emb is not None and all(np.array_equal(emb[members[0]], emb[i]) for i in members[1:]))
+            metas = [items[i].get("metadata") or {} for i in members]
+            titles = [_text(m.get("title")) for m in metas]
+            diff = _differing_fields(metas)
+            same_emb = "" if emb is None else all(np.array_equal(emb[members[0]], emb[i]) for i in members[1:])
             for i in members:
                 meta = items[i].get("metadata") or {}
                 paths = [p for p in (meta.get("categories") or []) if isinstance(p, (list, tuple)) and p]
@@ -242,8 +347,16 @@ def collision_groups(ids_by_variant: dict, items: list[dict], emb=None) -> list[
                             "title": _text(meta.get("title"))[:120], "brand": _text(meta.get("brand")),
                             "leaf": leaf or "", "description_chars": len(_text(meta.get("description"))),
                             "metadata_missing": bool(items[i].get("metadata_missing", False)),
-                            "same_title": len(set(titles)) == 1, "same_embedding": same_emb})
+                            "same_title": len(set(titles)) == 1, "same_embedding": same_emb,
+                            "cosine_to_first": "" if emb is None else round(_cosine(emb[members[0]], emb[i]), 6),
+                            "differing_fields": diff})
     return out
+
+
+def collision_counts(rows: list[dict], variants: Sequence[str]) -> dict:
+    """Số item nằm trong nhóm va chạm, theo biến thể (0 cho biến thể không có dòng nào)."""
+    counts = Counter(r["variant"] for r in rows)
+    return {v: counts.get(v, 0) for v in variants}
 
 
 # --- 4. Hình 2D ---
@@ -254,13 +367,20 @@ def top_categories(values: Sequence, n: int) -> list:
     return [v for v, _ in sorted(counts.items(), key=lambda kv: (-kv[1], str(kv[0])))[:n]]
 
 
+def pca_2d(x) -> tuple[np.ndarray, np.ndarray]:
+    """(tọa độ trên hai thành phần chính đầu của ``x``, tỉ lệ phương sai của PC1 và PC2)."""
+    x = np.asarray(x, dtype=np.float32)
+    centered = x - x.mean(0)
+    _, s, vt = np.linalg.svd(centered, full_matrices=False)
+    var = s.astype(np.float64) ** 2
+    return centered @ vt[:2].T, var[:2] / var.sum()
+
+
 def project_2d(x, method: str = "pca", seed: int = 0) -> np.ndarray:
     """Tọa độ 2D. ``pca``: hai thành phần chính đầu của ``x``; ``umap``: UMAP (cần umap-learn)."""
-    x = np.asarray(x, dtype=np.float32)
     if method == "pca":
-        centered = x - x.mean(0)
-        _, _, vt = np.linalg.svd(centered, full_matrices=False)
-        return centered @ vt[:2].T
+        return pca_2d(x)[0]
+    x = np.asarray(x, dtype=np.float32)
     if method == "umap":
         import umap  # noqa: PLC0415  (chỉ cần khi vẽ UMAP)
         return umap.UMAP(n_neighbors=15, min_dist=0.1, random_state=seed).fit_transform(x)
@@ -268,31 +388,36 @@ def project_2d(x, method: str = "pca", seed: int = 0) -> np.ndarray:
 
 
 def plot_projection(coords: np.ndarray, leaf: Sequence, first_codes: dict, out_png: Path, title: str,
-                    n_top: int = 8) -> Path:
+                    n_top: int = 8, caption: str = "") -> Path:
+    """Panel 1 tô theo danh mục lá (bảng màu tab10); mỗi panel sau tô theo mã đầu của một biến thể (bảng màu Dark2,
+    ``n_top`` mã dùng nhiều nhất xếp theo tần suất, còn lại xám). Màu chỉ có nghĩa trong từng panel."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    panels = [("Danh mục lá", list(leaf))] + [(f"Mã đầu của {VARIANT_NAME.get(v, v)}", list(c))
-                                              for v, c in first_codes.items()]
-    fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels), 4.2))
-    cmap = plt.get_cmap("tab10")
-    for ax, (name, values) in zip(np.atleast_1d(axes), panels):
+    panels = [("Danh mục lá", list(leaf), False)] + [(f"Mã đầu của {VARIANT_NAME.get(v, v)}", list(c), True)
+                                                     for v, c in first_codes.items()]
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels), 4.6))
+    for ax, (name, values, is_code) in zip(np.atleast_1d(axes), panels):
+        cmap = plt.get_cmap("Dark2" if is_code else "tab10")
         top = top_categories(values, n_top)
         rank = {v: i for i, v in enumerate(top)}
         other = np.array([v not in rank for v in values])
         ax.scatter(coords[other, 0], coords[other, 1], s=2, color="#D3D1C7", alpha=0.5, linewidths=0)
         for v in top:
             mask = np.array([u == v for u in values])
-            ax.scatter(coords[mask, 0], coords[mask, 1], s=3, color=cmap(rank[v] % 10), alpha=0.8, linewidths=0,
-                       label=str(v)[:22])
-        ax.set_title(f"{name} ({n_top} nhóm lớn nhất, còn lại xám)", fontsize=9)
+            ax.scatter(coords[mask, 0], coords[mask, 1], s=3, color=cmap(rank[v] % cmap.N), alpha=0.8, linewidths=0,
+                       label=f"mã {v}" if is_code else str(v)[:22])
+        n_all = len(set(values) - {None})
+        what = f"{len(top)}/{n_all} mã dùng nhiều nhất" if is_code else f"{len(top)} danh mục lớn nhất"
+        ax.set_title(f"{name} ({what}, còn lại xám)", fontsize=9)
         ax.set_xticks([])
         ax.set_yticks([])
-        if name == "Danh mục lá":
-            ax.legend(fontsize=6, markerscale=3, frameon=False, loc="lower left")
+        ax.legend(fontsize=6, markerscale=3, frameon=False, loc="lower left")
     fig.suptitle(title, fontsize=11)
-    fig.tight_layout()
+    if caption:
+        fig.text(0.01, 0.01, caption, fontsize=8, color="#5F5E5A", ha="left", va="bottom", wrap=True)
+    fig.tight_layout(rect=(0, 0.07 if caption else 0, 1, 1))
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=200)
     plt.close(fig)
@@ -312,11 +437,15 @@ def _parse_ids(specs: Sequence[str]) -> dict:
 
 
 def run_scatter(cluster_csv, runs_csv, out_dir: Path) -> dict:
-    table, rho = scatter_table(_read_csv(cluster_csv), _read_csv(runs_csv))
+    table, stats = scatter_table(_read_csv(cluster_csv), _read_csv(runs_csv))
     _write_csv(out_dir / "rq1_scatter_table.csv", table)
-    png = plot_scatter(table, rho, out_dir / "rq1_scatter_cluster_ndcg.png")
-    print(f"Đã ghi {png}; Spearman: " + ", ".join(f"{k} {v:+.2f}" for k, v in rho.items()))
-    return rho
+    png = plot_scatter(table, stats, out_dir / "rq1_scatter_cluster_ndcg.png")
+    print(f"Đã ghi {png}; Spearman (n = {len(table)}, chỉ mô tả): "
+          + ", ".join(f"{k} ρ = {s['rho']:+.2f}, p = {s['p']:.3f}" for k, s in stats.items()))
+    for r in table:
+        extra = f", đồ thị thăm trung bình {r['n_visited_mean']:.0f} item" if "n_visited_mean" in r else ""
+        print(f"  {r['variant']}: {r['n_seed']} seed, nền tảng {r['platform'] or '?'}{extra}")
+    return stats
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -357,31 +486,50 @@ def main(argv: Sequence[str] | None = None) -> int:
     _write_csv(out / "rq1_levels_prefix.csv", per_prefix)
     print(f"Đã ghi {plot_levels(per_pos, per_prefix, out / 'rq1_levels.png')}")
     for v in ids:
-        dep = [r["ami_with_previous"] for r in per_pos if r["variant"] == v and r["position"] > 0]
-        amis = [r["label_ami"] for r in per_pos if r["variant"] == v]
-        print(f"  {v}: AMI với vị trí trước, trung bình {np.mean(dep):.4f}; AMI danh mục lá vị trí 0 {amis[0]:.4f}, "
-              f"vị trí 31 {amis[-1]:.4f}")
+        rows_v = [r for r in per_pos if r["variant"] == v]
+        dep = [r["ami_with_previous"] for r in rows_v if r["position"] >= 10]
+        amis = np.array([r["label_ami"] for r in rows_v])
+        pos = np.clip(amis, 0, None)  # AMI âm (dưới mức may rủi) tính là 0 khi chia tỉ lệ
+        share = float(pos[:3].sum() / pos.sum()) if pos.sum() > 0 else float("nan")
+        print(f"  {v}: AMI với vị trí liền trước, trung bình vị trí 10–31 {np.mean(dep):.4f}; AMI danh mục lá vị trí 0 "
+              f"{amis[0]:.4f}, trung bình vị trí 8–31 {amis[8:].mean():.4f}, 3 vị trí đầu chiếm {share:.0%} tổng AMI")
 
     proc = Path(args.processed_dir)
     emb = load_embeddings(proc, args.emb_name, args.emb_dim)
     rows = collision_groups(ids, items, emb)
     _write_csv(out / "rq1_collisions.csv", rows)
-    print(f"Đã ghi {out / 'rq1_collisions.csv'}: {len(rows)} dòng")
+    counts = collision_counts(rows, list(ids))
+    print(f"Đã ghi {out / 'rq1_collisions.csv'}: số item va chạm " + ", ".join(f"{v} {n}" for v, n in counts.items()))
+    for r in rows:
+        if r["cosine_to_first"] != "" and r["cosine_to_first"] < 1.0 - 1e-6:
+            print(f"  {r['variant']} nhóm {r['group']}: item {r['item_id']} cosine {r['cosine_to_first']:.6f}, "
+                  f"trường khác nhau: {r['differing_fields'] or '(không)'}")
 
     x = pca_whiten(emb)
     first = {v: np.asarray(a)[:, 0] for v, a in semantic.items()}
     methods = ["pca"] if args.no_umap else ["pca", "umap"]
     for method in methods:
         try:
-            # PCA trên embedding gốc (chưa whiten): sau whiten mọi hướng có cùng phương sai nên PCA lần hai vô nghĩa.
-            # Hai thành phần đầu này chính là hai chiều đầu của không gian tạo ID (đoạn 0 của PQ). UMAP chạy trên x.
-            coords = project_2d(emb if method == "pca" else x, method, seed=args.seed)
+            if method == "pca":
+                # PCA trên embedding gốc 768 chiều (chưa whiten): sau whiten mọi hướng có cùng phương sai nên PCA lần
+                # hai vô nghĩa. UMAP chạy trên x (PCA 128 chiều có whiten).
+                coords, ratio = pca_2d(emb)
+            else:
+                coords = project_2d(x, method, seed=args.seed)
         except ImportError:
             print("Bỏ qua UMAP: chưa cài umap-learn (pip install umap-learn)")
             continue
         np.save(out / f"rq1_coords_{method}.npy", coords.astype(np.float32))
-        png = plot_projection(coords, leaf, first, out / f"rq1_{method}_2d.png",
-                              "Hai thành phần chính đầu của embedding sentence-t5" if method == "pca" else "UMAP trên embedding PCA 128 chiều có whiten")
+        if method == "pca":
+            title = "PC1–2 của embedding sentence-t5 gốc (768 chiều, chưa xoay, chưa whiten)"
+            caption = (f"PC1 giải thích {ratio[0]:.1%}, PC2 {ratio[1]:.1%} phương sai. Mã đầu của PQ là hàm của vài "
+                       "thành phần chính đầu, còn OPQ xoay trước khi lượng tử hóa nên mã đầu không gắn với PC1–2: "
+                       "khác biệt giữa các panel là do trục chiếu, không dùng hình này để so chất lượng gom cụm.")
+        else:
+            title = "UMAP trên embedding PCA 128 chiều có whiten"
+            caption = ("UMAP giữ cấu trúc cục bộ, không giữ khoảng cách toàn cục. Màu mã đầu chỉ cho biết mã đầu gắn với "
+                       "vùng nào; so chất lượng gom cụm bằng AMI và độ thuần láng giềng (rq1_cluster_summary.csv).")
+        png = plot_projection(coords, leaf, first, out / f"rq1_{method}_2d.png", title, caption=caption)
         print(f"Đã ghi {png}")
     return 0
 
