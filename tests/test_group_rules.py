@@ -130,6 +130,17 @@ def test_main_writes_reports_and_does_not_use_test_items(tmp_path):
     assert by_level["brand"]["supports"][0]["n_scored_users"] == 0  # không có luật nào ở ngưỡng này
 
 
+def test_main_creates_separate_missing_directories_for_json_and_markdown(tmp_path):
+    write_dataset(tmp_path)
+    out_json, out_md = tmp_path / "new_json_dir" / "g.json", tmp_path / "other" / "new_md_dir" / "g.md"
+    args = ["--interactions", str(tmp_path / "interactions.csv"), "--splits", str(tmp_path / "splits.csv"),
+            "--items", str(tmp_path / "items.jsonl"), "--validation", str(tmp_path / "validation.jsonl"),
+            "--group-supports", "0.75", "--item-supports", "0.75", "--depths", "2", "--show-support", "0.75",
+            "--output", str(out_json), "--markdown", str(out_md)]
+    assert main(args) == 0
+    assert out_json.is_file() and out_md.is_file()
+
+
 def test_main_reports_mismatched_user_counts(tmp_path, capsys):
     write_dataset(tmp_path)
     (tmp_path / "validation.jsonl").write_text(json.dumps({"user_id": 1, "history": [1], "target": 2}) + "\n", encoding="utf-8")

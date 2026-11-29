@@ -13,7 +13,7 @@
 | item2vec | `item_emb_cooc_item2vec.npy` | 33 | `9f4a76d457205f8a25e8bec4de3bd70173e16cbfa7013a8a140f079f40348aa0` |
 | svd | `item_emb_cooc_svd.npy` | 33 | `f2043e9fe7dbc5abe354fc1ed5d4c587a3228172d8681d96eebf42a0489f2919` |
 
-Kiểm tra tín hiệu trên 22,363 user validation: xếp hạng theo cosine giữa vector item và trung bình vector lịch sử, loại item đã xem, bộ chấm `src/evaluate.py`. Popularity cũng loại item đã xem. Đây chỉ là phép thử có tín hiệu hay không; số liệu không so sánh trực tiếp với bảng kết quả chính (bảng chính giữ item đã xem).
+Kiểm tra tín hiệu trên 22,363 user validation: xếp hạng theo cosine giữa vector item và trung bình vector lịch sử, bộ chấm `src/evaluate.py` với `exclude_seen=True` (loại item đã xem, giữ nhãn nếu là sản phẩm mua lại); item không có vector không được xếp hạng. Popularity chấm cùng cách lọc. Đây chỉ là phép thử có tín hiệu hay không; số liệu không so sánh trực tiếp với bảng kết quả chính (bảng chính giữ item đã xem).
 
 | Phương pháp | Recall@10 | NDCG@10 |
 |---|---:|---:|

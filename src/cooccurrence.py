@@ -14,7 +14,9 @@ Quy ước:
 - SVD: ma trận đồng xuất hiện C = XᵀX (X là user × item nhị phân, bỏ đường chéo) được đổi sang PPMI rồi phân rã SVD cắt cụt;
   embedding = U·√Σ. Dùng PPMI thay cho số đếm thô vì số đếm thô bị chi phối bởi item phổ biến.
 - Kiểm tra chất lượng: xếp hạng theo cosine giữa vector item và trung bình vector lịch sử, chấm bằng src/evaluate.py trên
-  validation, loại item đã xem (đối chiếu có lọc), so với Popularity cùng cách lọc. Đây là phép thử "có tín hiệu hay không",
+  validation với exclude_seen=True (đối chiếu có lọc), so với Popularity cùng cách lọc. Hai nhánh xuất xếp hạng chưa lọc, dài
+  k + len(seen_item_ids), để bộ chấm tự lọc item đã xem và giữ nhãn nếu đó là sản phẩm mua lại (docs/evaluation.md). Item không
+  có vector không phải ứng viên của nhánh embedding vì cosine không xác định. Đây là phép thử "có tín hiệu hay không",
   không phải baseline của dự án.
 """
 
@@ -108,37 +110,38 @@ def finalize(matrix):
 
 
 def centroid_rankings(embeddings, histories, seen, k=K, batch=2000):
-    """Top-k item theo cosine với trung bình vector lịch sử (item đã xem bị loại); trả về list các list item_id.
+    """Xếp hạng item theo cosine với trung bình vector lịch sử; trả về list các list item_id, CHƯA loại item đã xem.
 
-    embeddings đã chuẩn hóa L2. Lịch sử có tâm bằng 0 (mọi item không có vector) cho ra danh sách rỗng.
+    Mỗi user nhận k + len(seen[u]) item đầu (hoặc ít hơn nếu hết ứng viên): đủ để `evaluate(..., exclude_seen=True)` lọc item
+    đã xem mà vẫn còn k item, và giữ lại nhãn nếu đó là sản phẩm mua lại. embeddings đã chuẩn hóa L2. Item không có vector
+    (hàng toàn 0) không phải ứng viên vì cosine không xác định; lịch sử có tâm bằng 0 (mọi item không có vector) cho danh sách rỗng.
     """
-    n_items = embeddings.shape[0]
-    k = min(k, n_items)
+    has_vector = np.any(embeddings, axis=1)
+    n_valid = int(has_vector.sum())
     rankings = []
     for start in range(0, len(histories), batch):
         chunk = range(start, min(start + batch, len(histories)))
         centroid = np.stack([embeddings[np.asarray(histories[u], dtype=np.int64) - 1].mean(axis=0) for u in chunk])
         scores = centroid @ embeddings.T
+        scores[:, ~has_vector] = -np.inf
         for row, u in enumerate(chunk):
-            scores[row, np.asarray(list(seen[u]), dtype=np.int64) - 1] = -np.inf
-        top = np.argpartition(-scores, k - 1, axis=1)[:, :k]
-        for row in range(len(chunk)):
-            order = top[row][np.argsort(-scores[row, top[row]], kind="stable")]
-            rankings.append([int(i) + 1 for i in order if np.isfinite(scores[row, i])] if np.any(centroid[row]) else [])
+            if not np.any(centroid[row]):
+                rankings.append([])
+                continue
+            depth = min(k + len(seen[u]), n_valid)
+            top = np.argpartition(-scores[row], depth - 1)[:depth]
+            order = top[np.lexsort((top, -scores[row, top]))]  # hòa điểm thì item_id nhỏ đứng trước
+            rankings.append([int(i) + 1 for i in order])
     return rankings
 
 
 def popularity_ranking(train_counts, seen_items, k=K):
-    """Top-k item phổ biến nhất trong train, bỏ item đã xem; hòa số đếm thì item_id nhỏ hơn đứng trước."""
+    """Item phổ biến nhất trong train, CHƯA loại item đã xem: k + len(seen_items) item đầu để bộ chấm lọc (giữ nhãn mua lại).
+
+    Hòa số đếm thì item_id nhỏ hơn đứng trước.
+    """
     order = np.lexsort((np.arange(len(train_counts)), -np.asarray(train_counts)))
-    seen = set(seen_items)
-    out = []
-    for j in order:
-        if int(j) + 1 not in seen:
-            out.append(int(j) + 1)
-            if len(out) == k:
-                break
-    return out
+    return [int(j) + 1 for j in order[:k + len(set(seen_items))]]
 
 
 def load_validation_rows(path):
@@ -155,11 +158,11 @@ def load_validation_rows(path):
 
 
 def quality_check(embeddings, validation_path, k=K):
-    """Recall@k và NDCG@k trên validation của xếp hạng theo trung bình vector lịch sử (item đã xem bị loại)."""
+    """Recall@k và NDCG@k trên validation của xếp hạng theo trung bình vector lịch sử (bộ chấm lọc item đã xem, giữ nhãn mua lại)."""
     users, histories, seen = load_validation_rows(validation_path)
     split = load_split(validation_path)
     rankings = dict(zip(users, centroid_rankings(embeddings, histories, seen, k)))
-    scores = evaluate(rankings, split, ks=(k,))
+    scores = evaluate(rankings, split, ks=(k,), exclude_seen=True)
     return {f"recall@{k}": float(scores[f"recall@{k}"]), f"ndcg@{k}": float(scores[f"ndcg@{k}"])}
 
 
@@ -167,7 +170,7 @@ def popularity_check(validation_path, train_counts, k=K):
     users, _, seen = load_validation_rows(validation_path)
     split = load_split(validation_path)
     rankings = {u: popularity_ranking(train_counts, s, k) for u, s in zip(users, seen)}
-    scores = evaluate(rankings, split, ks=(k,))
+    scores = evaluate(rankings, split, ks=(k,), exclude_seen=True)
     return {f"recall@{k}": float(scores[f"recall@{k}"]), f"ndcg@{k}": float(scores[f"ndcg@{k}"])}
 
 
@@ -204,7 +207,7 @@ def format_markdown(payload):
     lines += [
         "",
         f"Kiểm tra tín hiệu trên {p['n_validation_users']:,} user validation: xếp hạng theo cosine giữa vector item và trung bình vector "
-        f"lịch sử, loại item đã xem, bộ chấm `src/evaluate.py`. Popularity cũng loại item đã xem. Đây chỉ là phép thử có tín hiệu hay không; "
+        f"lịch sử, bộ chấm `src/evaluate.py` với `exclude_seen=True` (loại item đã xem, giữ nhãn nếu là sản phẩm mua lại); item không có vector không được xếp hạng. Popularity chấm cùng cách lọc. Đây chỉ là phép thử có tín hiệu hay không; "
         "số liệu không so sánh trực tiếp với bảng kết quả chính (bảng chính giữ item đã xem).",
         "",
         f"| Phương pháp | Recall@{K} | NDCG@{K} |",

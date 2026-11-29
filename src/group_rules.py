@@ -336,7 +336,8 @@ def main(argv=None):
         "n_transactions": len(train_items), "n_items": n_items, "n_validation_users": len(validation[0]),
         "min_confidence": args.min_confidence, "max_len": args.max_len, "levels": levels,
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    for path in (args.output, args.markdown):
+        path.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     args.markdown.write_text(format_markdown(payload), encoding="utf-8")
     print(f"Wrote {args.output} and {args.markdown}")

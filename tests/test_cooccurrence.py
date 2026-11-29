@@ -9,6 +9,7 @@ from scipy import sparse
 from adapters.load_ids import validate_embeddings
 from src.cooccurrence import (centroid_rankings, cooccurrence_matrix, finalize, item2vec_embeddings, main,
                               popularity_check, popularity_ranking, ppmi_matrix, quality_check, svd_embeddings)
+from src.evaluate import evaluate, load_split
 
 
 def basket_matrix(baskets, n_items):
@@ -82,15 +83,51 @@ def test_finalize_normalizes_rows_and_keeps_zero_rows():
     assert validate_embeddings(matrix, 3).dtype == np.float32
 
 
-def test_centroid_rankings_excludes_seen_and_returns_empty_for_zero_centroid():
+def test_centroid_rankings_is_unfiltered_with_depth_k_plus_seen_and_skips_items_without_vector():
     emb = np.array([[1, 0], [1, 0], [0.8, 0.6], [0, 1], [0, 0]], dtype=np.float32)
     emb[2] /= np.linalg.norm(emb[2])
     rankings = centroid_rankings(emb, [[1], [4], [5]], [{1}, {4}, {5}], k=2)
-    assert rankings[0] == [2, 3]  # item 1 đã xem; cosine với item 2 là 1, với item 3 là 0,8
-    assert rankings[1][0] == 3 and 4 not in rankings[1]
+    # Item đã xem không bị loại ở đây (bộ chấm lọc sau): k + len(seen) = 3 item đầu; item 5 không có vector không bao giờ xuất hiện.
+    assert rankings[0] == [1, 2, 3]  # cosine với item 1 và 2 đều bằng 1 (hòa, giữ thứ tự item_id), item 3 là 0,8
+    assert rankings[1][:2] == [4, 3] and 5 not in rankings[1]
     assert rankings[2] == []  # lịch sử chỉ có item không có vector
-    # k lớn hơn số item chưa xem: không báo lỗi và không có giá trị bị loại lọt vào danh sách.
-    assert centroid_rankings(emb, [[1]], [{1, 2, 3, 4}], k=10) == [[5]]
+    # k lớn hơn số ứng viên: không báo lỗi, danh sách dừng ở các item có vector.
+    assert centroid_rankings(emb, [[1]], [{1, 2, 3, 4}], k=10) == [[1, 2, 3, 4]]
+
+
+def test_centroid_rankings_never_ranks_zero_vector_item_above_negative_cosine():
+    # Item 2 không có vector: cosine không xác định, không được nhận điểm 0 và đứng trên item 3 có cosine âm.
+    emb = np.array([[1, 0], [0, 0], [-0.6, 0.8]], dtype=np.float32)
+    assert centroid_rankings(emb, [[1]], [set()], k=3) == [[1, 3]]
+
+
+def repurchase_validation(tmp_path):
+    """Một user mua lại: nhãn 2 nằm trong seen_item_ids; lịch sử gồm item 1 và 2."""
+    path = tmp_path / "validation.jsonl"
+    row = {"user_id": 1, "history": [1, 2], "seen_item_ids": [1, 2], "target": 2}
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    return path
+
+
+def test_quality_and_popularity_keep_repurchased_target_like_the_common_scorer(tmp_path):
+    path = repurchase_validation(tmp_path)
+    emb = np.array([[1, 0], [0.6, 0.8], [0, 1]], dtype=np.float32)
+    # Item 2 là nhãn mua lại và có cosine cao nhất với tâm lịch sử sau item 1; bộ chấm giữ nhãn khi lọc item đã xem.
+    assert quality_check(emb, path, k=1) == {"recall@1": 1.0, "ndcg@1": 1.0}
+    # Popularity: item 2 phổ biến nhất; item 1 (đã xem, không phải nhãn) bị lọc, item 3 chỉ là ứng viên sau cùng.
+    assert popularity_check(path, np.array([5, 9, 1]), k=1) == {"recall@1": 1.0, "ndcg@1": 1.0}
+    # Đối chiếu trực tiếp với bộ chấm chung trên xếp hạng đầy đủ.
+    split = load_split(path)
+    assert evaluate({1: [2, 1, 3]}, split, ks=(1,), exclude_seen=True)["recall@1"] == 1.0
+
+
+def test_quality_check_ignores_items_without_vector_when_scoring(tmp_path):
+    # Nhãn 3 có cosine âm; item 2 không có vector không được chen lên trên nó.
+    path = tmp_path / "validation.jsonl"
+    row = {"user_id": 1, "history": [1], "seen_item_ids": [1], "target": 3}
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    emb = np.array([[1, 0], [0, 0], [-0.6, 0.8]], dtype=np.float32)
+    assert quality_check(emb, path, k=1) == {"recall@1": 1.0, "ndcg@1": 1.0}
 
 
 def reference_quality(emb, rows, k):
@@ -98,7 +135,7 @@ def reference_quality(emb, rows, k):
     recalls, ndcgs = [], []
     for history, seen, target in rows:
         score = emb @ emb[np.asarray(history) - 1].mean(axis=0)
-        score[np.asarray(sorted(seen)) - 1] = -np.inf
+        score[np.asarray(sorted(seen - {target})) - 1] = -np.inf
         ranked = [int(i) + 1 for i in np.argsort(-score, kind="stable")[:k]]
         hit = target in ranked
         recalls.append(float(hit))
@@ -130,10 +167,11 @@ def test_quality_check_matches_direct_computation_with_k_and_full_history(tmp_pa
     assert popular["recall@3"] == pytest.approx(expected)
 
 
-def test_popularity_ranking_breaks_ties_by_item_id_and_skips_seen():
+def test_popularity_ranking_breaks_ties_by_item_id_and_is_unfiltered_with_depth_k_plus_seen():
     counts = np.array([5, 9, 9, 1])
     assert popularity_ranking(counts, set(), 3) == [2, 3, 1]
-    assert popularity_ranking(counts, {2}, 3) == [3, 1, 4]
+    # Item đã xem vẫn nằm trong danh sách (bộ chấm lọc sau); độ dài k + len(seen) đủ để còn k item sau lọc.
+    assert popularity_ranking(counts, {2}, 3) == [2, 3, 1, 4]
 
 
 def test_main_writes_embeddings_without_reading_test_items(tmp_path):
