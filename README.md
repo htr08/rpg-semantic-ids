@@ -180,6 +180,23 @@ AR-Rec (recommender từ luật kết hợp) và quét tham số. Lệnh đầu 
 
 `src.ar_rec_sweep` quét `max_len` × `min_support` × `min_confidence` trên validation (105 cấu hình, khoảng 17 phút) và chọn theo NDCG@10 không lọc item đã xem. Kết quả: [reports/ar_rec_sweep.md](reports/ar_rec_sweep.md) (bảng và cấu hình được chọn), [reports/ar_rec_sweep.json](reports/ar_rec_sweep.json) (từng cấu hình) và [reports/ar_rec_sparsity.md](reports/ar_rec_sparsity.md) (phân tích độ thưa của luật). Test chưa được chạy cho cấu hình đã chọn.
 
+## So sánh phân cụm trên embedding (phần C)
+
+```bash
+python -m src.clustering_compare
+```
+
+Đầu vào: `data/processed/item_embeddings.npy` (12.101 × 768, float32, chuẩn L2; hàng j ứng với `item_id` j + 1), không commit (`*.npy` bị `.gitignore`). Nguồn: gói chia sẻ của nhóm A (`share-20261125T050341Z-1-001.zip`, file `item_emb_sentence_t5.npy`; code gốc `RPG_KDD2025` commit `7dcf95c`, `sentence-t5-base`, PCA 128 có whiten rồi OPQ 32×8 của FAISS cho các file semantic ID). Chép file trong gói vào `data/processed/` và đối chiếu SHA-256 (cũng ghi trong báo cáo):
+
+| File trong gói | Chép thành | SHA-256 |
+|---|---|---|
+| `item_emb_sentence_t5.npy` | `item_embeddings.npy` | `a2b542bdf8f34b1f6c81695b5cff7f3c3b98d75d06bab51721bd10b54628a836` |
+| `semantic_ids_opq.npy` | `semantic_ids.npy` | `e7b2c233ff44b652e735bde04e5f844ab301bb2a6e8fa2f873ef1f11acfc503b` |
+| `semantic_ids_pq.npy` | `semantic_ids_pq.npy` | `1041c36d498ce30a750c9d46ca48d7c3f1acaeea6b229183f3450eab8c2e6d90` |
+| `semantic_ids_random.npy` | `semantic_ids_random.npy` | `b8e8eab7b77d716c4b06354a675824692ec45e60fe92b162c71bfbda72faa8ab` |
+
+Repo chưa có script tạo lại các file này (`scripts/build_semantic_ids.py` mới là khung rỗng) và chưa có liên kết tải cố định; cần nhận gói từ nhóm A. Lệnh so sánh Ward, k-means (mẫu 5.000 item, k = 64/256/1024) và DBSCAN cosine (toàn bộ item, MinPts 5/10/20, eps theo điểm gãy và phân vị của đường k-distance, PCA 50 và 20 chiều). Cấu hình có eps xấp xỉ 0 (từ MinPts item trùng embedding) hoặc đường k-distance phẳng bị bỏ qua riêng và ghi lý do, các cấu hình còn lại vẫn chạy. Kết quả: [reports/clustering_hier_dbscan.md](reports/clustering_hier_dbscan.md), [reports/clustering_hier_dbscan.json](reports/clustering_hier_dbscan.json), [reports/figures/dbscan_kdistance.png](reports/figures/dbscan_kdistance.png).
+
 ## Đối chiếu luật và k-means với semantic ID (phần C)
 
 ```powershell
@@ -187,7 +204,7 @@ AR-Rec (recommender từ luật kết hợp) và quét tham số. Lệnh đầu 
 ```
 
 Điều kiện đầu vào (không commit `data/processed/*`): `data/processed/semantic_ids.npy` (12.101 × 32, giá trị 0–255) và
-`data/processed/item_embeddings.npy` (12.101 × 768) do A tạo, hàng j ứng với `item_id` j + 1 (quy ước ở
+`data/processed/item_embeddings.npy` (12.101 × 768) do A tạo (nguồn gói chia sẻ và SHA-256 của từng file: bảng ở mục "So sánh phân cụm trên embedding" phía trên), hàng j ứng với `item_id` j + 1 (quy ước ở
 [docs/data_contract.md](docs/data_contract.md) và [reports/decisions.md](reports/decisions.md), dòng 15/11); `interactions.csv`, `items.jsonl`
 và `id_mapping.json` do pipeline dữ liệu tạo; `data/splits/leave_last_out.csv` có trong repo. Lệnh dừng nếu số hàng hai file `.npy` khác số item của
 `id_mapping.json` hoặc `items.jsonl` không khớp mapping. File `.npy` không chứa asin nên thứ tự hàng không kiểm được từ nội dung. Truyền `--asin-sem-ids <file .sem_ids>` (định dạng `{asin: [32 mã]}` của cache code gốc RPG, ví dụ `sentence-t5-base_OPQ32,IVF1,PQ32x8.sem_ids`) để lệnh đối chiếu từng hàng
