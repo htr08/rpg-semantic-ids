@@ -1,6 +1,8 @@
 """Unit test cho src/behavior_ids.py. CI không có faiss: phần OPQ thật tự bỏ qua; các test khác dùng quantizer giả."""
+import io
 import json
 import math
+import sys
 
 import numpy as np
 import pytest
@@ -81,6 +83,22 @@ def test_order_check_passes_aligned_and_fails_shuffled():
     assert not B.order_check(shuffled, mask, pairs)["passed"]
 
 
+def test_order_check_ignores_zero_rows_in_random_pairs():
+    # 30% hàng 0 (ngoài train), vector dương nên cặp ngẫu nhiên giữa hàng khác 0 có cosine cao; cặp "mua liền nhau"
+    # lấy ngẫu nhiên nên không có tín hiệu: phải KHÔNG đạt (trước đây hàng 0 kéo thấp mức ngẫu nhiên nên vẫn đạt)
+    rng = np.random.default_rng(0)
+    n = 1000
+    cooc = np.abs(rng.normal(size=(n, 8))) + 1.0
+    mask = rng.random(n) > 0.3
+    cooc[~mask] = 0
+    live = np.flatnonzero(mask)
+    pairs = live[rng.integers(0, len(live), size=(2000, 2))]
+    pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+    out = B.order_check(cooc, mask, pairs, n_random=20000)
+    assert out["zero_rows_match_outside_train"] and not out["passed"]
+    assert abs(out["cos_consecutive_pairs"] - out["cos_random_pairs"]) < 0.01
+
+
 # --- độ đo hành vi ---
 
 def test_pair_shared_codes_against_random():
@@ -150,8 +168,66 @@ def test_run_trial_rows_files_and_recommendation(tmp_path):
     assert rows[0]["collision_rate"] == 1.0 and rows[0]["cooc"] == "có sẵn"
     for key in ("proxy_ndcg@10", "pair_shared_mean", "leaf_neighbor_purity@10", "entropy_min"):
         assert key in rows[1]
-    rec = B.recommend(rows, max_collision=1.0, min_entropy=0.0, min_purity_ratio=0.0)
-    assert rec["config"] in (None, "svd_a50")
+
+
+# --- dữ liệu có tín hiệu hành vi xác định: item 2k và 2k+1 luôn mua liền nhau, văn bản không chứa thông tin cặp ---
+
+def fake_pq(z, mask, *args, n_codebook=4, codebook_size=16, train_mask=None, threads=None, **kw):
+    """PQ giả cho CI (không có faiss): k-means riêng trên từng khối chiều liền nhau."""
+    from sklearn.cluster import KMeans
+    z = np.asarray(z)
+    mask = np.ones(len(z), bool) if mask is None else np.asarray(mask, bool)
+    width = z.shape[1] // n_codebook
+    return np.stack([KMeans(codebook_size, n_init=4, random_state=0).fit(z[mask, j * width:(j + 1) * width])
+                     .predict(z[:, j * width:(j + 1) * width]) for j in range(n_codebook)], axis=1)
+
+
+def pair_setup(tmp_path, n=80):
+    rng = np.random.default_rng(1)
+    # lịch sử train [x, 2k+1, 2k]; truy vấn validation 2k, đích 2k+1
+    seqs = {f"u{k}": [int(rng.integers(1, n + 1)), 2 * k + 2, 2 * k + 1, 2 * k + 2, int(rng.integers(1, n + 1))]
+            for k in range(n // 2)}
+    proc = make_cache(tmp_path, seqs, n)
+    text = rng.normal(size=(n, 32)).astype(np.float32)
+    cooc = (rng.normal(size=(n // 2, 8))[np.arange(n) // 2] + 0.05 * rng.normal(size=(n, 8))).astype(np.float32)
+    cooc[~T.train_item_mask(proc)] = 0
+    from src import cluster_metrics as M
+    labels, _ = M.load_item_labels(items_jsonl(tmp_path, n))
+    ref = rng.integers(0, 16, size=(n, 4))
+    return proc, text, cooc, labels, ref
+
+
+def test_run_trial_recommends_behaviour_config_on_paired_data(tmp_path):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    rows = B.run_trial(text, {"svd": cooc}, [], proc, labels, tmp_path / "o", mode="split", behavior_codes=[2],
+                       baseline="ref", quantize=lambda z, m: fake_pq(z, m), extra_ids={"ref": ref},
+                       n_proxy_users=40, pca_dim=8, n_codebook=4)
+    by = {r["config"]: r for r in rows}
+    assert by["svd_b2"]["proxy_ndcg@10"] > 0.5 > by["ref"]["proxy_ndcg@10"]
+    assert by["svd_b2"]["proxy_diff_z"] > 2
+    loose = dict(max_collision=1.0, min_entropy=0.0, min_purity_ratio=0.0)
+    rec = B.recommend(rows, baseline="ref", min_z=2.0, **loose)
+    assert rec["config"] == "svd_b2" and rec["thresholds"]["min_z"] == 2.0
+    assert B.recommend(rows, baseline="ref", min_z=1e6, **loose)["config"] is None
+
+
+def test_run_trial_rejects_missing_baseline_before_building_ids(tmp_path):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    with pytest.raises(ValueError, match="mốc"):
+        B.run_trial(text, {"svd": cooc}, [0.5], proc, labels, tmp_path / "o", quantize=fake_quantize, pca_dim=8)
+    assert not (tmp_path / "o").exists()                                     # chưa tạo gì
+    assert B.trial_config_names("blend", ["svd"], [0.5]) == ["svd_a50"]
+    assert B.trial_config_names("split", ["svd"], behavior_codes=[8], extra_names=["pq"]) == ["pq", "svd_b8"]
+
+
+def test_run_trial_prints_on_non_utf8_console(tmp_path, monkeypatch):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    rows = B.run_trial(text, {"svd": cooc}, [], proc, labels, tmp_path / "o", mode="split", behavior_codes=[2],
+                       baseline="ref", quantize=lambda z, m: fake_pq(z, m), extra_ids={"ref": ref},
+                       n_proxy_users=40, pca_dim=8, n_codebook=4)
+    assert len(rows) == 2
 
 
 def test_recommend_rules():
@@ -261,3 +337,86 @@ def test_cli_split_requires_reference(tmp_path):
         B.main(["trial", "--mode", "split", "--processed-dir", str(proc), "--items", str(tmp_path / "items.jsonl"),
                 "--cooc", f"svd={tmp_path / 'svd.npy'}", "--out-dir", str(tmp_path / "o"), "--emb-dim", "32",
                 "--pca-dim", "8"])
+
+
+# --- thí nghiệm kiểm soát: xáo khối hành vi ---
+
+def test_shuffle_block_moves_only_behaviour_block():
+    rng = np.random.default_rng(0)
+    ids = rng.integers(0, 256, size=(500, 32))
+    out = B.shuffle_block(ids, 8, seed=42)
+    np.testing.assert_array_equal(out[:, :24], ids[:, :24])                    # 24 mã văn bản giữ nguyên
+    assert not np.array_equal(out[:, 24:], ids[:, 24:])
+    # cả khối 8 mã đi cùng nhau: tập các hàng của khối không đổi
+    assert sorted(map(tuple, out[:, 24:])) == sorted(map(tuple, ids[:, 24:]))
+    assert B._collisions(out) <= B._collisions(ids)
+    np.testing.assert_array_equal(B.shuffle_block(ids, 8, seed=42), out)       # tái lập theo seed
+    with pytest.raises(ValueError):
+        B.shuffle_block(ids, 32)
+
+
+def test_cli_control_writes_ids_and_proxy_report(tmp_path):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    hyb = np.hstack([ref[:, :2], fake_pq(B.split_features(text, cooc, 2, n_codebook=4, pca_dim=8), None)[:, 2:]])
+    np.save(tmp_path / "hyb.npy", hyb)
+    np.save(tmp_path / "ref.npy", ref)
+    assert B.main(["control", "--ids", str(tmp_path / "hyb.npy"), "--behavior-codes", "2", "--seed", "42",
+                   "--out", str(tmp_path / "shuf.npy"), "--processed-dir", str(proc),
+                   "--reference", f"ref={tmp_path / 'ref.npy'}", "--proxy-users", "40",
+                   "--report", str(tmp_path / "control.json")]) == 0
+    rep = json.loads((tmp_path / "control.json").read_text(encoding="utf-8"))
+    assert rep["text_codes_unchanged"] and rep["collisions_control"] <= rep["collisions_source"]
+    assert np.load(tmp_path / "shuf.npy").shape == (80, 4)
+    # khối hành vi mang tín hiệu cặp: xáo đi thì proxy giảm rõ
+    assert rep["proxy_ndcg@10_source"] > rep["proxy_ndcg@10_control"] and rep["proxy_diff_control_vs_source"]["z"] < -2
+
+
+def test_cli_trial_split_success_path_writes_outputs(tmp_path, monkeypatch):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    text.tofile(proc / "sentence-t5-base.sent_emb")
+    np.save(tmp_path / "svd.npy", cooc)
+    np.save(tmp_path / "ref.npy", ref)
+    monkeypatch.setattr(T, "pq_ids", lambda z, n_codebook, codebook_size, train_mask, threads=None: fake_pq(z, train_mask))
+    out = tmp_path / "o"
+    assert B.main(["trial", "--mode", "split", "--processed-dir", str(proc), "--items", str(tmp_path / "items.jsonl"),
+                   "--cooc", f"svd={tmp_path / 'svd.npy'}", "--behavior-codes", "2", "--reference",
+                   f"ref={tmp_path / 'ref.npy'}", "--out-dir", str(out), "--emb-dim", "32", "--pca-dim", "8",
+                   "--n-codebook", "4", "--proxy-users", "40"]) == 0
+    assert json.loads((out / "order_check.json").read_text(encoding="utf-8"))["svd"]["passed"] is True
+    rows = list(__import__("csv").DictReader(open(out / "behavior_trial_split.csv", encoding="utf-8")))
+    assert [r["config"] for r in rows] == ["ref", "svd_b2"] and (out / "trial_ids" / "svd_b2.npy").exists()
+    rec = json.loads((out / "behavior_recommendation_split.json").read_text(encoding="utf-8"))
+    assert rec["baseline"] == "ref" and "versions" in rec
+    assert rec["thresholds"]["min_z"] == 2.0
+
+
+def test_cli_trial_missing_baseline_stops_before_any_output(tmp_path):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    np.save(tmp_path / "svd.npy", cooc)
+    with pytest.raises(SystemExit, match="mốc"):
+        B.main(["trial", "--processed-dir", str(proc), "--items", str(tmp_path / "items.jsonl"),
+                "--cooc", f"svd={tmp_path / 'svd.npy'}", "--alphas", "0.5", "--out-dir", str(tmp_path / "o")])
+    assert not (tmp_path / "o").exists()
+
+
+def test_compare_runs_mean_welch_and_per_seed():
+    runs = [{"variant": "hyb", "seed": s, "test_ndcg10": x, "test_recall10": 2 * x, "test_ndcg5": x, "test_recall5": x}
+            for s, x in [(42, 0.046), (43, 0.044), (44, 0.046)]]
+    runs += [{"variant": "pq", "seed": s, "test_ndcg10": x, "test_recall10": 2 * x, "test_ndcg5": x, "test_recall5": x}
+             for s, x in [(42, 0.0440), (43, 0.0436), (44, 0.0444)]]
+    rows = B.compare_runs([{k: str(v) for k, v in r.items()} for r in runs], "hyb", "pq")
+    nd = rows[0]
+    assert nd["metric"] == "test_ndcg10" and nd["variant_mean"] == pytest.approx(0.136 / 3)
+    assert nd["rel_diff"] == pytest.approx(0.136 / 3 / 0.044 - 1) and nd["rel_diff_s43"] == pytest.approx(0.044 / 0.0436 - 1)
+    assert 0 < nd["welch_p"] < 1
+    with pytest.raises(ValueError):
+        B.compare_runs(runs[:1] + runs[3:], "hyb", "pq")
+
+
+def test_cli_compare_on_repo_runs_table(tmp_path, capsys):
+    out = tmp_path / "cmp.csv"
+    assert B.main(["compare", "--runs-csv", "reports/rq1/rq1_runs.csv", "--variant", "hyb", "--baseline", "pq", "opq",
+                   "--out", str(out)]) == 0
+    rows = list(__import__("csv").DictReader(open(out, encoding="utf-8")))
+    assert [(r["baseline"], r["metric"]) for r in rows][:2] == [("pq", "test_ndcg10"), ("pq", "test_recall10")]
+    assert "tham khảo" in capsys.readouterr().out

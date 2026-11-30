@@ -1,4 +1,5 @@
-"""Nâng cấp chính: semantic ID có tín hiệu hành vi (thử nhanh, chưa train; rồi tạo bộ ID để train).
+"""Nâng cấp chính: semantic ID có tín hiệu hành vi. Đường chính là ``--mode split`` (ID lai ``hyb``: 24 mã văn bản +
+8 mã hành vi, PQ); ``--mode blend`` (ghép theo α rồi OPQ) là lần thử 27/11 đã bỏ, giữ để tái lập kết quả âm.
 
 Theo kế hoạch (mục 3.3): ghép embedding văn bản (sentence-t5, 768 chiều) với embedding đồng xuất hiện của C
 (item2vec hoặc SVD trên PPMI, 128 chiều, ``src/cooccurrence.py``) theo trọng số α rồi mới chạy OPQ; mô hình giữ nguyên,
@@ -22,10 +23,19 @@ Thử nhanh đo, cho mỗi cấu hình:
   train). Không phải RPG, chỉ để biết ID mới có giúp đoán item kế tiếp hơn không, trước khi tốn GPU; chênh lệch so với
   mốc tính ghép cặp theo user, kèm sai số chuẩn và z.
 
-Dòng lệnh::
+Thí nghiệm kiểm soát (``control``, review PR upgrade/hybrid-ids): xáo khối 8 mã hành vi giữa các item, giữ nguyên
+24 mã văn bản. Nếu RPG với ID đã xáo vẫn gần bằng ``hyb`` thì mức tăng không đến từ tín hiệu hành vi mà từ việc bỏ 8 mã
+văn bản cuối (thành phần chính 97–128).
 
-    python -m src.behavior_ids trial --processed-dir <cache>/processed --items <items.jsonl> \\
-        --cooc item2vec=item_emb_cooc_item2vec.npy svd=item_emb_cooc_svd.npy --alphas 0 0.25 0.5 --out-dir <thư mục>
+Dòng lệnh (bộ ID ``hyb`` dùng để train; ``svd`` = embedding SVD trên PPMI của C, nhánh ``dm/group-rules-cooc-emb`` @
+0f3d99e, sha256 f2043e9f…)::
+
+    python -m src.behavior_ids trial --mode split --processed-dir <cache>/processed --items <items.jsonl> \\
+        --cooc item2vec=item_emb_cooc_item2vec.npy svd=item_emb_cooc_svd.npy --behavior-codes 8 16 \\
+        --reference pq_rq1=semantic_ids_pq.npy --proxy-users 30000 --min-z 2 --out-dir <thư mục>
+    # -> <thư mục>/trial_ids/svd_b8.npy là bộ ID hyb
+    python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 \\
+        --out semantic_ids_hybshuf.npy --processed-dir <cache>/processed --reference pq_rq1=semantic_ids_pq.npy
 """
 from __future__ import annotations
 
@@ -147,6 +157,33 @@ def split_ids(text, cooc, n_behavior_codes: int, train_mask, *, n_codebook: int 
     return quantize(z, train_mask)
 
 
+def shuffle_block(ids, n_block_codes: int, seed: int = 42, max_tries: int = 100) -> np.ndarray:
+    """Thí nghiệm kiểm soát: xáo ``n_block_codes`` vị trí mã cuối (khối hành vi của ``split_ids``) giữa các item,
+    cùng một hoán vị hàng cho cả khối, giữ nguyên các mã văn bản.
+
+    Phân bố mã trong khối và cấu trúc giữa các mã của khối giữ nguyên, chỉ cắt liên hệ giữa khối và item. Thử lại với
+    hoán vị khác nếu số item va chạm tăng so với ID gốc; quá ``max_tries`` lần thì báo lỗi.
+    """
+    arr = np.asarray(ids)
+    if not 0 < n_block_codes < arr.shape[1]:
+        raise ValueError(f"n_block_codes phải trong 1..{arr.shape[1] - 1}, nhận {n_block_codes}")
+    start = arr.shape[1] - n_block_codes
+    base = _collisions(arr)
+    rng = np.random.default_rng(seed)
+    for _ in range(max_tries):
+        out = arr.copy()
+        out[:, start:] = arr[rng.permutation(len(arr)), start:]
+        if _collisions(out) <= base:
+            return out
+    raise RuntimeError(f"không tìm được hoán vị giữ số va chạm sau {max_tries} lần")
+
+
+def _collisions(arr) -> int:
+    """Số item có ID trùng hoàn toàn với ít nhất một item khác."""
+    _, inverse, counts = np.unique(np.asarray(arr), axis=0, return_inverse=True, return_counts=True)
+    return int((counts[inverse.ravel()] > 1).sum())
+
+
 # --- Kiểm tra thứ tự hàng của embedding đồng xuất hiện ---
 
 def order_check(cooc, train_mask, pairs, n_random: int = N_RANDOM_PAIRS, seed: int = 0) -> dict:
@@ -155,7 +192,9 @@ def order_check(cooc, train_mask, pairs, n_random: int = N_RANDOM_PAIRS, seed: i
     zero = np.linalg.norm(cooc, axis=1) == 0
     mask = np.asarray(train_mask, dtype=bool)
     rng = np.random.default_rng(seed)
-    rand = rng.integers(0, len(cooc), size=(n_random, 2))
+    # cặp ngẫu nhiên chỉ lấy trong các hàng khác 0, để hàng 0 (cosine 0) không kéo thấp mức so sánh
+    nonzero = np.flatnonzero(~zero)
+    rand = nonzero[rng.integers(0, len(nonzero), size=(n_random, 2))] if len(nonzero) > 1 else np.empty((0, 2), int)
     rand = rand[rand[:, 0] != rand[:, 1]]
     cos = lambda p: float((cooc[p[:, 0]] * cooc[p[:, 1]]).sum(1).mean()) if len(p) else float("nan")
     out = {"zero_rows": int(zero.sum()), "items_outside_train": int((~mask).sum()),
@@ -222,6 +261,26 @@ def paired_difference(a, b) -> dict:
 
 # --- Thử nhanh ---
 
+def trial_config_names(mode: str, cooc_names: Sequence[str], alphas: Sequence[float] = DEFAULT_ALPHAS,
+                       behavior_codes: Sequence[int] = (8, 16), extra_names: Sequence[str] = ()) -> list[str]:
+    """Tên các cấu hình ``run_trial`` sẽ đo, theo đúng thứ tự, tính được trước khi tạo ID."""
+    names = list(extra_names)
+    if mode == "blend":
+        if any(a == 0 for a in alphas):
+            names.append("text")
+        names += [f"{e}_a{int(round(a * 100)):02d}" for e in cooc_names for a in alphas if a > 0]
+    else:
+        names += [f"{e}_b{b}" for e in cooc_names for b in behavior_codes]
+    return names
+
+
+def check_baseline(baseline: str | None, names: Sequence[str]) -> str:
+    """Báo lỗi ngay (trước khi chạy PCA/PQ) nếu mốc không nằm trong các cấu hình sẽ đo."""
+    if not baseline or baseline not in names:
+        raise ValueError(f"cấu hình mốc {baseline!r} không có trong các cấu hình sẽ đo: {list(names)}")
+    return baseline
+
+
 def run_trial(text, coocs: dict, alphas: Sequence[float], proc_dir, labels: dict, out_dir: Path, *,
               mode: str = "blend", behavior_codes: Sequence[int] = (8, 16), baseline: str | None = None,
               quantize: Callable | None = None, threads: int | None = None, extra_ids: dict | None = None,
@@ -233,8 +292,11 @@ def run_trial(text, coocs: dict, alphas: Sequence[float], proc_dir, labels: dict
     cho mỗi b trong ``behavior_codes`` (tên ``<emb>_b<b>``). ``extra_ids`` = ID có sẵn để đối chiếu, chỉ đo, không tạo.
     ``baseline`` = tên cấu hình làm mốc cho chênh lệch proxy ghép cặp theo user (mặc định ``text`` khi blend).
     """
+    _utf8_stdout()
     if mode not in ("blend", "split"):
         raise ValueError(f"mode phải là 'blend' hoặc 'split', nhận {mode!r}")
+    baseline = check_baseline(baseline or ("text" if mode == "blend" else None),
+                              trial_config_names(mode, list(coocs), alphas, behavior_codes, list(extra_ids or {})))
     out_dir = Path(out_dir)
     (out_dir / "trial_ids").mkdir(parents=True, exist_ok=True)
     seqs, n_items = train_sequences(proc_dir)
@@ -250,7 +312,6 @@ def run_trial(text, coocs: dict, alphas: Sequence[float], proc_dir, labels: dict
         configs += [(f"{e}_a{int(round(a * 100)):02d}", e, a, None) for e in coocs for a in alphas if a > 0]
     else:
         configs += [(f"{e}_b{b}", e, b, None) for e in coocs for b in behavior_codes]
-    baseline = baseline or ("text" if mode == "blend" else None)
 
     rows, per_user = [], {}
     for name, emb, param, given in configs:
@@ -279,11 +340,10 @@ def run_trial(text, coocs: dict, alphas: Sequence[float], proc_dir, labels: dict
         print(f"{name}: proxy NDCG@10 {row['proxy_ndcg@10']:.4f} | mã trùng cặp mua liền nhau "
               f"{row['pair_shared_mean']:.3f} (ngẫu nhiên {row['random_shared_mean']:.3f}) | độ thuần láng giềng lá "
               f"{row['leaf_neighbor_purity@10']:.3f} | va chạm {row['collision_rate']:.4%}")
-    if baseline in per_user:
-        for row in rows:
-            d = paired_difference(per_user[row["config"]], per_user[baseline])
-            row.update({"proxy_diff_vs_baseline": d["diff"], "proxy_diff_se": d["se"], "proxy_diff_z": d["z"],
-                        "baseline": baseline})
+    for row in rows:
+        d = paired_difference(per_user[row["config"]], per_user[baseline])
+        row.update({"proxy_diff_vs_baseline": d["diff"], "proxy_diff_se": d["se"], "proxy_diff_z": d["z"],
+                    "baseline": baseline})
     return rows
 
 
@@ -302,17 +362,17 @@ def recommend(rows: list[dict], baseline: str = "text", max_collision: float = 0
           and r["leaf_neighbor_purity@10"] >= min_purity_ratio * base["leaf_neighbor_purity@10"]
           and (min_z is None or r.get("proxy_diff_z", float("-inf")) >= min_z)]
     best = max(ok, key=lambda r: r["proxy_ndcg@10"], default=None)
+    thresholds = {"max_collision": max_collision, "min_entropy": min_entropy, "min_purity_ratio": min_purity_ratio,
+                  "min_z": min_z}
     if best is None or best["proxy_ndcg@10"] <= base["proxy_ndcg@10"]:
         return {"config": None, "baseline": baseline,
                 "reason": f"Không cấu hình nào đạt ngưỡng và có proxy NDCG@10 cao hơn {baseline}",
-                "baseline_proxy_ndcg@10": base["proxy_ndcg@10"]}
+                "baseline_proxy_ndcg@10": base["proxy_ndcg@10"], "thresholds": thresholds}
     return {"config": best["config"], "cooc": best["cooc"], "alpha": best.get("alpha", ""),
             "behavior_codes": best.get("behavior_codes", ""), "baseline": baseline,
             "proxy_ndcg@10": best["proxy_ndcg@10"], "baseline_proxy_ndcg@10": base["proxy_ndcg@10"],
             "proxy_gain": best["proxy_ndcg@10"] / base["proxy_ndcg@10"] - 1,
-            "proxy_diff_z": best.get("proxy_diff_z"),
-            "thresholds": {"max_collision": max_collision, "min_entropy": min_entropy,
-                           "min_purity_ratio": min_purity_ratio, "min_z": min_z}}
+            "proxy_diff_z": best.get("proxy_diff_z"), "thresholds": thresholds}
 
 
 def _write_csv(path: Path, rows: list[dict]) -> None:
@@ -322,40 +382,150 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+COMPARE_METRICS = ("test_ndcg10", "test_recall10", "test_ndcg5", "test_recall5")
+
+
+def compare_runs(run_rows: list[dict], variant: str, baseline: str,
+                 metrics: Sequence[str] = COMPARE_METRICS) -> list[dict]:
+    """So hai biến thể trên bảng run (``reports/rq1/rq1_runs.csv``): trung bình ± độ lệch chuẩn qua các seed, chênh lệch
+    tương đối, Welch t-test và chênh lệch theo từng seed chung.
+
+    Welch trên 3 seed của cùng một bộ ID chỉ đo nhiễu khi train (khởi tạo, thứ tự batch), không đo độ bất định của
+    bước tạo ID: chỉ để tham khảo. Không hiệu chỉnh đa so sánh.
+    """
+    from scipy.stats import ttest_ind
+
+    by = {v: {int(r["seed"]): r for r in run_rows if r["variant"] == v} for v in (variant, baseline)}
+    if len(by[variant]) < 2 or len(by[baseline]) < 2:
+        raise ValueError(f"cần ít nhất 2 seed mỗi bên, có {variant}: {len(by[variant])}, {baseline}: {len(by[baseline])}")
+    common = sorted(set(by[variant]) & set(by[baseline]))
+    out = []
+    for m in metrics:
+        a = np.array([float(r[m]) for r in by[variant].values()])
+        b = np.array([float(r[m]) for r in by[baseline].values()])
+        row = {"metric": m, "variant": variant, "baseline": baseline, "n_seed_variant": len(a), "n_seed_baseline": len(b),
+               "variant_mean": float(a.mean()), "variant_std": float(a.std(ddof=1)),
+               "baseline_mean": float(b.mean()), "baseline_std": float(b.std(ddof=1)),
+               "rel_diff": float(a.mean() / b.mean() - 1), "welch_p": float(ttest_ind(a, b, equal_var=False).pvalue)}
+        for seed in common:
+            row[f"rel_diff_s{seed}"] = float(float(by[variant][seed][m]) / float(by[baseline][seed][m]) - 1)
+        out.append(row)
+    return out
+
+
+def _parse_named(specs: Sequence[str]) -> dict:
+    out = {}
+    for spec in specs:
+        if "=" not in spec:
+            raise SystemExit(f"cần dạng TÊN=FILE, nhận {spec!r}")
+        name, path = spec.split("=", 1)
+        out[name] = path
+    return out
+
+
+def run_control(args) -> int:
+    """Tạo ID kiểm soát (khối hành vi xáo giữa các item) và so sánh với ID gốc (và các ID đối chiếu) trên proxy."""
+    ids = np.load(args.ids)
+    shuffled = shuffle_block(ids, args.behavior_codes, seed=args.seed)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    np.save(out, shuffled.astype(np.int16))
+    start = ids.shape[1] - args.behavior_codes
+    report = {"source": str(args.ids), "out": str(out), "behavior_codes": args.behavior_codes, "seed": args.seed,
+              "text_codes_unchanged": bool(np.array_equal(ids[:, :start], shuffled[:, :start])),
+              "rows_with_block_moved": int((ids[:, start:] != shuffled[:, start:]).any(1).sum()),
+              "collisions_source": _collisions(ids), "collisions_control": _collisions(shuffled)}
+    if args.processed_dir:
+        seqs, n_items = train_sequences(args.processed_dir)
+        pop = train_popularity(seqs, n_items)
+        variants = {"source": ids, "control": shuffled}
+        variants.update({k: np.load(v) for k, v in _parse_named(args.reference).items()})
+        per_user = {}
+        for name, arr in variants.items():
+            proxy = last_item_overlap_proxy(arr, seqs, pop, n_users=args.proxy_users, seed=0, per_user=True)
+            per_user[name] = proxy.pop("per_user_ndcg")
+            report[f"proxy_ndcg@10_{name}"] = proxy["proxy_ndcg@10"]
+        for name in variants:
+            if name != "source":
+                d = paired_difference(per_user[name], per_user["source"])
+                report[f"proxy_diff_{name}_vs_source"] = d
+    print(json.dumps(report, indent=1, ensure_ascii=False))
+    if args.report:
+        Path(args.report).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _utf8_stdout()
     parser = argparse.ArgumentParser(prog="python -m src.behavior_ids", description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("trial", help="tạo ID cho mỗi (embedding, α) và so sánh, chưa train")
+    p = sub.add_parser("trial", help="tạo ID cho mỗi cấu hình (split: b mã hành vi; blend: α) và so sánh, chưa train")
     p.add_argument("--processed-dir", required=True)
     p.add_argument("--items", required=True, help="items.jsonl của pipeline B (nhãn danh mục, thương hiệu)")
     p.add_argument("--cooc", nargs="+", required=True, metavar="TÊN=FILE.npy")
     p.add_argument("--mode", choices=["blend", "split"], default="blend",
-                   help="blend: ghép theo α rồi OPQ; split: chia codebook (b mã hành vi) rồi PQ")
+                   help="split (đường chính): chia codebook (b mã hành vi) rồi PQ; blend: ghép theo α rồi OPQ (đã bỏ)")
     p.add_argument("--alphas", nargs="+", type=float, default=list(DEFAULT_ALPHAS))
     p.add_argument("--behavior-codes", nargs="+", type=int, default=[8, 16], help="số mã hành vi (mode split)")
-    p.add_argument("--baseline", default=None, help="cấu hình mốc (mặc định text khi blend; khi split nên là ID PQ có sẵn)")
+    p.add_argument("--baseline", default=None, help="cấu hình mốc (mặc định text khi blend; khi split là ID --reference đầu tiên)")
     p.add_argument("--reference", nargs="*", default=[], metavar="TÊN=FILE.npy",
-                   help="ID có sẵn để đối chiếu (ví dụ opq_goc=semantic_ids_opq.npy)")
+                   help="ID có sẵn để đối chiếu (ví dụ pq_rq1=semantic_ids_pq.npy)")
+    p.add_argument("--min-z", type=float, default=2.0,
+                   help="z tối thiểu của chênh lệch proxy ghép cặp so với mốc để được đề xuất (mặc định 2)")
     p.add_argument("--out-dir", required=True)
     p.add_argument("--emb-name", default="sentence-t5-base")
     p.add_argument("--emb-dim", type=int, default=768)
     p.add_argument("--threads", type=int, default=T.FAISS_THREADS)
     p.add_argument("--pca-dim", type=int, default=T.PCA_DIM)
+    p.add_argument("--n-codebook", type=int, default=T.N_CODEBOOK, help=f"số vị trí mã (mặc định {T.N_CODEBOOK} như code gốc)")
     p.add_argument("--proxy-users", type=int, default=N_PROXY_USERS)
-    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--seed", type=int, default=0,
+                   help=f"seed lấy mẫu user, cặp ngẫu nhiên và đánh giá; PCA luôn dùng seed {T.SEED} như code gốc")
+    c = sub.add_parser("control", help="thí nghiệm kiểm soát: xáo khối mã hành vi giữa các item, giữ mã văn bản")
+    c.add_argument("--ids", required=True, help="ID lai (N, 32) .npy, khối hành vi ở các vị trí cuối")
+    c.add_argument("--behavior-codes", type=int, default=8, help="số vị trí mã cuối thuộc khối hành vi")
+    c.add_argument("--seed", type=int, default=42, help="seed của hoán vị hàng")
+    c.add_argument("--out", required=True, help="file .npy ghi ID kiểm soát")
+    c.add_argument("--processed-dir", default=None, help="nếu có: so proxy NDCG@10 trên validation")
+    c.add_argument("--reference", nargs="*", default=[], metavar="TÊN=FILE.npy", help="ID đối chiếu thêm cho proxy")
+    c.add_argument("--proxy-users", type=int, default=30000)
+    c.add_argument("--report", default=None, help="file JSON ghi kết quả")
+    k = sub.add_parser("compare", help="so hai biến thể trên bảng run: trung bình, chênh lệch, Welch (tham khảo)")
+    k.add_argument("--runs-csv", default="reports/rq1/rq1_runs.csv")
+    k.add_argument("--variant", required=True)
+    k.add_argument("--baseline", nargs="+", required=True)
+    k.add_argument("--out", default=None, help="file CSV ghi bảng")
     args = parser.parse_args(argv)
+    if args.cmd == "control":
+        return run_control(args)
+    if args.cmd == "compare":
+        with open(args.runs_csv, encoding="utf-8") as stream:
+            runs = list(csv.DictReader(stream))
+        rows = [r for b in args.baseline for r in compare_runs(runs, args.variant, b)]
+        for r in rows:
+            seeds = ", ".join(f"s{k[-2:]} {v:+.1%}" for k, v in r.items() if k.startswith("rel_diff_s"))
+            print(f"{r['variant']} so với {r['baseline']}, {r['metric']}: {r['variant_mean']:.4f} ± {r['variant_std']:.4f} "
+                  f"vs {r['baseline_mean']:.4f} ± {r['baseline_std']:.4f} | {r['rel_diff']:+.1%} | Welch p = "
+                  f"{r['welch_p']:.3f} (tham khảo) | theo seed: {seeds}")
+        if args.out:
+            _write_csv(Path(args.out), rows)
+        return 0
 
-    if args.mode == "split" and not (args.baseline or args.reference):
+    reference_paths = _parse_named(args.reference)
+    cooc_paths = _parse_named(args.cooc)
+    baseline = args.baseline or ("text" if args.mode == "blend" else next(iter(reference_paths), None))
+    if args.mode == "split" and baseline is None:
         raise SystemExit("mode split cần --reference (ví dụ pq_rq1=semantic_ids_pq.npy) làm mốc")
+    try:
+        check_baseline(baseline, trial_config_names(args.mode, list(cooc_paths), args.alphas, args.behavior_codes,
+                                                    list(reference_paths)))
+    except ValueError as err:
+        raise SystemExit(str(err))
     proc, out = Path(args.processed_dir), Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     text = T.load_embeddings(proc, args.emb_name, args.emb_dim)
     n = text.shape[0]
-    coocs = {}
-    for spec in args.cooc:
-        name, path = spec.split("=", 1)
-        coocs[name] = load_cooc(path, n)
+    coocs = {name: load_cooc(path, n) for name, path in cooc_paths.items()}
     seqs, _ = train_sequences(proc)
     mask = T.train_item_mask(proc)
     pairs = consecutive_train_pairs(seqs)
@@ -369,16 +539,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     labels, _ = M.load_item_labels(args.items)
-    reference = {spec.split("=", 1)[0]: np.load(spec.split("=", 1)[1]) for spec in args.reference}
-    baseline = args.baseline or ("text" if args.mode == "blend" else next(iter(reference), None))
-    if baseline is None:
-        raise SystemExit("mode split cần --reference (ví dụ pq_rq1=semantic_ids_pq.npy) làm mốc")
+    reference = {name: np.load(path) for name, path in reference_paths.items()}
     rows = run_trial(text, coocs, args.alphas, proc, labels, out, mode=args.mode, behavior_codes=args.behavior_codes,
                      baseline=baseline, threads=args.threads, extra_ids=reference, n_proxy_users=args.proxy_users,
-                     pca_dim=args.pca_dim, seed=args.seed)
+                     pca_dim=args.pca_dim, n_codebook=args.n_codebook, seed=args.seed)
     tag = "" if args.mode == "blend" else "_split"
     _write_csv(out / f"behavior_trial{tag}.csv", rows)
-    rec = recommend(rows, baseline=baseline)
+    rec = recommend(rows, baseline=baseline, min_z=args.min_z)
     rec["versions"] = T.library_versions()
     (out / f"behavior_recommendation{tag}.json").write_text(json.dumps(rec, indent=2, ensure_ascii=False), encoding="utf-8")
     print("Đề xuất:", json.dumps({k: v for k, v in rec.items() if k != "versions"}, ensure_ascii=False))

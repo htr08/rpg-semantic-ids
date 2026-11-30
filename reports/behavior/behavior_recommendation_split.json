@@ -1,0 +1,22 @@
+{
+  "config": "svd_b8",
+  "cooc": "svd",
+  "alpha": "",
+  "behavior_codes": 8,
+  "baseline": "pq_rq1",
+  "proxy_ndcg@10": 0.021655404863974798,
+  "baseline_proxy_ndcg@10": 0.016664019932681545,
+  "proxy_gain": 0.2995306625566456,
+  "proxy_diff_z": 8.795305236617645,
+  "thresholds": {
+    "max_collision": 0.001,
+    "min_entropy": 0.95,
+    "min_purity_ratio": 0.9,
+    "min_z": null
+  },
+  "versions": {
+    "numpy": "2.4.6",
+    "sklearn": "1.6.1",
+    "faiss": "1.12.0"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "hyb": {
+    "file": "hyb_OPQ32,IVF1,PQ32x8.sem_ids",
+    "sha256": "9995c4ea95444b3aa0404b434f6ec70529145c665197df3f7e5deb006c8f6ebe",
+    "id_tag": "hybrid-v1",
+    "config": "svd_b8",
+    "cooc": "svd",
+    "behavior_codes": 8,
+    "cooc_sha256": "f2043e9fe7dbc5abe354fc1ed5d4c587a3228172d8681d96eebf42a0489f2919",
+    "cooc_source": "dm/group-rules-cooc-emb @ 0f3d99e (src/cooccurrence.py)",
+    "trial": {
+      "proxy_ndcg@10": 0.0216554048639747,
+      "proxy_diff_z": 8.795305236617645,
+      "pair_shared_mean": 0.7464101725095691,
+      "leaf_neighbor_purity@10": 0.1915296256507727
+    },
+    "created_at": "2026-11-26 18:03",
+    "versions": {
+      "numpy": "2.4.6",
+      "sklearn": "1.6.1",
+      "faiss": "1.12.0"
+    }
+  },
+  "beh": {
+    "file": "beh_OPQ32,IVF1,PQ32x8.sem_ids",
+    "sha256": "9dc6ca1b86141186f7174368628df82d799df7779f04e078b51065c7ce131cef",
+    "id_tag": "behavior-v1",
+    "config": "svd_a25",
+    "cooc": "svd",
+    "alpha": 0.25,
+    "cooc_sha256": "f2043e9fe7dbc5abe354fc1ed5d4c587a3228172d8681d96eebf42a0489f2919",
+    "cooc_source": "dm/group-rules-cooc-emb @ 0f3d99e (src/cooccurrence.py)",
+    "trial": {
+      "proxy_ndcg@10": 0.0151415740427981,
+      "pair_shared_mean": 0.8306712425711307,
+      "leaf_neighbor_purity@10": 0.0942814643417899
+    },
+    "created_at": "2026-11-26 18:19",
+    "versions": {
+      "numpy": "2.4.6",
+      "sklearn": "1.6.1",
+      "faiss": "1.12.0"
+    }
+  },
+  "hybshuf": {
+    "file": "hybshuf_OPQ32,IVF1,PQ32x8.sem_ids",
+    "sha256": "ab1b26a55a8c3afa307021590fe8a76e80838510996520cb6a2c6d19596aab54",
+    "id_tag": "hybrid-v1-control-shuffled-behaviour",
+    "base": "hyb",
+    "base_sha256": "9995c4ea95444b3aa0404b434f6ec70529145c665197df3f7e5deb006c8f6ebe",
+    "behavior_codes": 8,
+    "seed": 42,
+    "command": "python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 --out semantic_ids_hybshuf.npy",
+    "proxy": {
+      "proxy_ndcg@10_source": 0.021655404863974798,
+      "proxy_ndcg@10_control": 0.012670530224428005,
+      "proxy_ndcg@10_pq_rq1": 0.016664019932681545,
+      "proxy_diff_control_vs_source": {
+        "diff": -0.008984874639546793,
+        "se": 0.0005619491468663497,
+        "z": -15.988768182405831
+      },
+      "proxy_diff_pq_rq1_vs_source": {
+        "diff": -0.004991384931293254,
+        "se": 0.00056750559497498,
+        "z": -8.795305236617645
+      }
+    },
+    "created_at": "2026-11-30 14:13"
+  }
+}
