@@ -1,5 +1,6 @@
 """Kiểm tra embedding đồng xuất hiện trên ví dụ nhỏ tính tay."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -44,6 +45,25 @@ def test_item2vec_is_deterministic_and_leaves_missing_items_zero():
         item2vec_embeddings([np.array([9])], 5, dim=8, epochs=1)
     with pytest.raises(ValueError):
         item2vec_embeddings([], 5, dim=8, epochs=1)
+
+
+def test_item2vec_leaves_items_only_in_single_item_baskets_zero():
+    # Giao dịch một sản phẩm không sinh cặp skip-gram nên vector của item 3 chỉ là giá trị khởi tạo, không được xuất.
+    matrix = item2vec_embeddings([np.array([1, 2]), np.array([1, 2]), np.array([3])], 3, dim=4, epochs=2)
+    assert matrix[:2].any(axis=1).all() and not matrix[2].any()
+
+
+def test_centroid_rankings_tie_at_cutoff_keeps_smallest_item_ids():
+    # Mọi item cùng điểm với lịch sử: top-k phải là k item_id nhỏ nhất dù hòa điểm vượt ngưỡng cắt.
+    embeddings = np.tile(np.array([[1.0, 0.0]], dtype=np.float32), (40, 1))
+    embeddings[[7, 30]] = [0.0, 1.0]  # item 8 và 31 điểm 0, không hòa với phần còn lại
+    for permutation_seed in range(20):
+        order = np.random.default_rng(permutation_seed).permutation(40)
+        shuffled = embeddings[order]
+        history = [int(np.flatnonzero(order == 0)[0]) + 1]
+        ranking = centroid_rankings(shuffled, [history], [set()], k=5)[0]
+        tied = [i + 1 for i in range(40) if shuffled[i, 0] == 1.0]  # item_id tăng dần
+        assert ranking == tied[:5]
 
 
 def test_svd_embeddings_shape_determinism_and_dim_check():
@@ -225,3 +245,24 @@ def test_main_reports_missing_input(tmp_path, capsys):
     assert main(["--interactions", str(tmp_path / "none.csv"), "--output", str(tmp_path / "r.json"),
                  "--markdown", str(tmp_path / "r.md")]) == 1
     assert "Error" in capsys.readouterr().err
+
+
+def test_main_saves_to_exact_path_when_name_lacks_npy_suffix(tmp_path):
+    interactions = [(0, 1, 1), (1, 1, 2), (2, 1, 3), (3, 1, 4), (4, 2, 1), (5, 2, 2), (6, 2, 4), (7, 2, 5),
+                    (8, 3, 2), (9, 3, 3), (10, 3, 4), (11, 3, 1)]
+    lines = ["interaction_id,user_id,item_id,timestamp,source_line"] + [f"{i},{u},{item},0,{i}" for i, u, item in interactions]
+    (tmp_path / "interactions.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tmp_path / "splits.csv").write_text(
+        "user_id,train_start,train_stop,validation_index,test_index\n1,0,2,2,3\n2,4,6,6,7\n3,8,10,10,11\n", encoding="utf-8")
+    validation = {"user_id": 1, "history": [1, 2], "target": 3, "seen_item_ids": [1, 2]}
+    (tmp_path / "validation.jsonl").write_text(json.dumps(validation) + "\n", encoding="utf-8")
+    args = ["--interactions", str(tmp_path / "interactions.csv"), "--splits", str(tmp_path / "splits.csv"),
+            "--validation", str(tmp_path / "validation.jsonl"), "--dim", "2", "--epochs", "1",
+            "--item2vec-out", str(tmp_path / "v2v"), "--svd-out", str(tmp_path / "svd"),
+            "--output", str(tmp_path / "r.json"), "--markdown", str(tmp_path / "r.md")]
+    assert main(args) == 0
+    assert (tmp_path / "v2v").is_file() and (tmp_path / "svd").is_file()
+    assert not (tmp_path / "v2v.npy").exists() and not (tmp_path / "svd.npy").exists()
+    payload = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert payload["item2vec"]["sha256"] == hashlib.sha256((tmp_path / "v2v").read_bytes()).hexdigest()
+    assert payload["svd"]["sha256"] == hashlib.sha256((tmp_path / "svd").read_bytes()).hexdigest()

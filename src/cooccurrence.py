@@ -7,7 +7,8 @@ Quy ước:
 - Giao dịch là tập item duy nhất trong phần train của mỗi user (patterns.load_train_transactions), cùng giao dịch với
   FP-Growth; validation và test không được đọc để huấn luyện.
 - Hàng j của ma trận ứng với item_id j + 1 (docs/data_contract.md). Mỗi hàng được chuẩn hóa L2. Item không có vector
-  (không xuất hiện trong train, hoặc không có cặp đồng xuất hiện với PMI dương ở SVD) là hàng toàn 0, không phải giá trị
+  (không xuất hiện trong train; ở item2vec là item chỉ có trong giao dịch một sản phẩm nên không sinh cặp skip-gram; ở SVD là
+  item không có cặp đồng xuất hiện với PMI dương) là hàng toàn 0, không phải giá trị
   suy đoán; bên ghép cần xử lý các hàng này (số lượng ghi trong báo cáo).
 - item2vec: skip-gram với negative sampling, cửa sổ phủ cả giao dịch (không co cửa sổ ngẫu nhiên) vì giao dịch là tập, thứ tự
   trong giao dịch không mang nghĩa (Barkan & Koenigstein, 2016).
@@ -46,7 +47,8 @@ K = 10
 
 
 def item2vec_embeddings(transactions, n_items, dim=128, epochs=100, negative=5, seed=42):
-    """Ma trận (n_items, dim) float32 chưa chuẩn hóa; hàng của item không có trong giao dịch là 0.
+    """Ma trận (n_items, dim) float32 chưa chuẩn hóa; hàng là 0 với item không có trong giao dịch nào, hoặc chỉ có trong giao dịch
+    một sản phẩm (không sinh cặp skip-gram nên vector chỉ là giá trị khởi tạo ngẫu nhiên).
 
     workers = 1 và seed cố định để cùng đầu vào, cùng phiên bản gensim cho cùng kết quả (đã kiểm không phụ thuộc
     PYTHONHASHSEED với gensim 4.3.3).
@@ -59,11 +61,14 @@ def item2vec_embeddings(transactions, n_items, dim=128, epochs=100, negative=5, 
     window = max(len(s) for s in sentences)
     model = Word2Vec(sentences, vector_size=dim, window=window, min_count=1, sg=1, hs=0, negative=negative, epochs=epochs,
                      shrink_windows=False, workers=1, seed=seed)
+    paired = {token for s in sentences if len(s) > 1 for token in s}
     matrix = np.zeros((n_items, dim), dtype=np.float32)
     for token in model.wv.index_to_key:
         item_id = int(token)
         if not 1 <= item_id <= n_items:
             raise ValueError(f"item_id {item_id} nằm ngoài 1..{n_items}")
+        if token not in paired:
+            continue
         matrix[item_id - 1] = model.wv[token]
     return matrix
 
@@ -129,8 +134,10 @@ def centroid_rankings(embeddings, histories, seen, k=K, batch=2000):
                 rankings.append([])
                 continue
             depth = min(k + len(seen[u]), n_valid)
-            top = np.argpartition(-scores[row], depth - 1)[:depth]
-            order = top[np.lexsort((top, -scores[row, top]))]  # hòa điểm thì item_id nhỏ đứng trước
+            neg = -scores[row]
+            threshold = np.partition(neg, depth - 1)[depth - 1]
+            candidates = np.flatnonzero(neg <= threshold)  # giữ mọi item hòa điểm ở ngưỡng cắt để lexsort chọn theo item_id
+            order = candidates[np.lexsort((candidates, neg[candidates]))][:depth]  # hòa điểm thì item_id nhỏ đứng trước
             rankings.append([int(i) + 1 for i in order])
     return rankings
 
@@ -191,7 +198,7 @@ def format_markdown(payload):
         "",
         "- Giao dịch là tập item duy nhất trong phần train của mỗi user; validation và test không dùng để huấn luyện.",
         "- SHA-256 của file SVD chỉ tái lập khi cùng số luồng BLAS: khác số luồng làm các phần tử lệch cỡ 1e-11 (đã đo trên một mẫu 8.000 giao dịch). "
-        "File item2vec tái lập theo seed với `workers = 1`.",
+        "File item2vec tái lập theo seed với `workers = 1` trong cùng môi trường (gensim 4.3.3, NumPy, CPU); môi trường khác có thể cho SHA-256 khác và Recall@10 lệch nhẹ (một lần chạy khác cho 0,0347 so với 0,0348).",
         "- Hàng j ứng với `item_id` j + 1; mỗi hàng chuẩn hóa L2; float32. Hàng toàn 0 nghĩa là item không có vector (không phải giá trị suy đoán).",
         f"- item2vec: skip-gram, negative = {p['item2vec']['negative']}, {p['item2vec']['epochs']} epoch, cửa sổ phủ cả giao dịch "
         f"(window = {p['item2vec']['window']}), min_count = 1, seed {p['seed']}.",
@@ -254,7 +261,8 @@ def main(argv=None):
         }
         for path, matrix in ((args.item2vec_out, v2v), (args.svd_out, svd)):
             path.parent.mkdir(parents=True, exist_ok=True)
-            np.save(path, matrix)
+            with open(path, "wb") as stream:  # ghi qua file mở sẵn: np.save(path) tự thêm .npy khi tên thiếu đuôi, làm SHA-256 tính trên file khác
+                np.save(stream, matrix)
         payload = {
             "n_transactions": len(transactions), "n_items": n_items, "dim": int(args.dim), "seed": int(args.seed),
             "n_validation_users": len(load_split(args.validation)),
