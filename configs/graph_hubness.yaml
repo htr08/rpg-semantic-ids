@@ -1,4 +1,4 @@
-# Số cạnh mỗi item khớp hparams.yml của RPG main_s42 trên Beauty.
+# Theo mục decoding của configs/rpg_main.yaml và lệnh Beauty trong README của RPG.
 n_edges: 200
 codebook_size: 256
 block_size: 512

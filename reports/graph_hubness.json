@@ -19,8 +19,10 @@
   "popularity": {
     "spearman": 0.0014826519833683366,
     "p_value": 0.8704541093163348,
-    "head_fraction": 0.2,
-    "head_hubs": 5
+    "head_hubs": 5,
+    "expected_head_hubs_if_independent": 4.001322204776465,
+    "p_at_least_head_hubs_if_independent": 0.3706043395781354,
+    "head_fraction": 0.2
   },
   "top_hubs": [
     {
@@ -201,11 +203,13 @@
     "category_agreement": {
       "leaf": {
         "labeled_items": 12101,
+        "classes": 220,
         "nmi": 0.22135517187276552,
         "ami": 0.20770511442130712
       },
       "level3": {
         "labeled_items": 12101,
+        "classes": 43,
         "nmi": 0.22442230348063455,
         "ami": 0.22086233066348906
       }
@@ -224,11 +228,12 @@
     },
     "config": {
       "file": "graph_hubness.yaml",
-      "sha256": "58e934adfa1ca67197deacda7933d927a25b80ad6df452cfe3a8a589f557fa2f"
+      "sha256": "de639c67d68f446d88966845e7b8db6476440cee4ee2c797daddc3e1e5ef5888"
     },
     "split_manifest": {
       "file": "manifest.json",
       "sha256": "fa76326332742815bff360dc663f94b94785628bc58cd6b0a5b7a016777c5510"
     }
-  }
+  },
+  "adjacency_sha256": "c4a904326607fc5c8ee4c0b3920f5db7169cc096226b6e2e3b3baca0ba3df90b"
 }

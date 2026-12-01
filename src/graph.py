@@ -4,12 +4,14 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from pickle import UnpicklingError
 
 import numpy as np
 import yaml
-from scipy.stats import skew, spearmanr
+from scipy.sparse import csr_matrix
+from scipy.stats import hypergeom, skew, spearmanr
 
-from src.cluster_metrics import ami, nmi, load_item_labels
+from src.cluster_metrics import _utf8_stdout, ami, load_item_labels, nmi
 from src.evaluate import build_evaluation_context
 from src.preprocessing import read_records, sha256_file, verify_preprocessed
 
@@ -18,14 +20,12 @@ RPG_REVISION = "7dcf95ce9e08601810efdd1c850ed6dada5f97c2"
 
 
 def build_adjacency(codes, token_weights, *, codebook_size, k, block_size=512):
-    """Trả về top-k ID (hàng i ứng với item i+1), giữ tự nối như bộ giải mã.
+    """Trả về top-k ID của hàng i ứng với item i+1 theo quy tắc RPG.
 
     RPG lấy trung bình cosine đã đưa về [0, 1] qua các vị trí của semantic ID.
     Tính từng khối hàng để tránh giữ ma trận N×N. Cột 0 có điểm 0 như RPG.
+    Tự nối là một ứng viên. Khi trên k sản phẩm cùng mã, top-k có thể loại tự nối.
     """
-    import torch
-    from torch.nn.functional import normalize
-
     codes = np.asarray(codes)
     if codes.ndim != 2 or not codes.size or codes.dtype.kind not in "iu":
         raise ValueError("Semantic ID phải là ma trận mã nguyên khác rỗng")
@@ -34,6 +34,10 @@ def build_adjacency(codes, token_weights, *, codebook_size, k, block_size=512):
         raise ValueError("Cần 1 <= k <= số item, block_size và codebook_size dương")
     if codes.min() < 0 or codes.max() >= codebook_size:
         raise ValueError("Semantic ID ngoài phạm vi codebook")
+
+    import torch
+    from torch.nn.functional import normalize
+
     weights = torch.as_tensor(token_weights, device="cpu").detach().to(torch.float32)
     if (weights.ndim != 2 or weights.shape[0] != n_positions * codebook_size + 2
             or not weights.shape[1] or not torch.isfinite(weights).all()):
@@ -53,57 +57,19 @@ def build_adjacency(codes, token_weights, *, codebook_size, k, block_size=512):
     return neighbors
 
 
-def analyze_graph(adjacency, items, context, labels, *, louvain_seed):
-    """Đo hubness trên đồ thị có hướng và chạy Louvain trên hợp cạnh vô hướng."""
-    import networkx as nx
-    from scipy.sparse import csr_matrix
+def directed_edges(adjacency):
+    """Chỉ số hàng và cột của cạnh thật, bỏ padding và tự nối."""
+    rows, columns = np.where((adjacency > 0) & (adjacency != np.arange(1, len(adjacency) + 1)[:, None]))
+    return rows, adjacency[rows, columns] - 1
 
-    n_items = len(items)
-    item_ids = np.arange(1, n_items + 1)
-    self_edges = adjacency == item_ids[:, None]
-    sources, slots = np.where((adjacency > 0) & ~self_edges)
-    targets = adjacency[sources, slots] - 1
-    degree = np.bincount(targets, minlength=n_items)
-    train_counts = np.array([context.train_counts.get(int(item), 0) for item in item_ids])
-    rank = np.lexsort((item_ids, -degree))[:20]
+
+def summarize_degrees(degree, train_counts, head_items):
+    """Tóm tắt bậc vào và mức trùng giữa 20 hub với nhóm phổ biến."""
+    n_items = len(degree)
+    rank = np.lexsort((np.arange(n_items), -degree))[:20]
+    head_hubs = sum(int(index + 1) in head_items for index in rank)
     rho = spearmanr(degree, train_counts) if np.ptp(degree) and np.ptp(train_counts) else None
-    hubs = []
-    for index in rank:
-        item = items[index]
-        hubs.append({
-            "item_id": item["item_id"], "asin": item["asin"],
-            "title": (item.get("metadata") or {}).get("title"),
-            "in_degree": int(degree[index]), "train_interactions": int(train_counts[index]),
-            "is_head": item["item_id"] in context.head_items,
-        })
-
-    arcs = csr_matrix((np.ones(len(sources), dtype=bool), (sources, targets)), shape=(n_items, n_items))
-    graph = nx.from_scipy_sparse_array(arcs.maximum(arcs.T), edge_attribute=None)
-    if graph.number_of_edges():
-        communities = nx.community.louvain_communities(graph, weight=None, seed=louvain_seed)
-        modularity = float(nx.community.modularity(graph, communities, weight=None))
-    else:
-        communities = [{i} for i in range(n_items)]
-        modularity = None
-    membership = np.empty(n_items, dtype=int)
-    for index, community in enumerate(communities):
-        membership[list(community)] = index
-    agreement = {}
-    for name in ("leaf", "level3"):
-        category = labels[name]
-        labeled_items = sum(label is not None for label in category)
-        agreement[name] = {
-            "labeled_items": labeled_items,
-            "nmi": nmi(category, membership) if labeled_items else None,
-            "ami": ami(category, membership) if labeled_items else None,
-        }
-
-    report = {
-        "n_items": n_items,
-        "neighbors_per_item": adjacency.shape[1],
-        "self_edges_excluded": int(self_edges.sum()),
-        "padding_edges_excluded": int(np.count_nonzero(adjacency == 0)),
-        "directed_edges": len(sources),
+    return {
         "indegree": {
             "mean": float(degree.mean()), "std": float(degree.std()),
             "skewness": float(skew(degree, bias=False)) if np.ptp(degree) and n_items >= 3 else None,
@@ -113,16 +79,79 @@ def analyze_graph(adjacency, items, context, labels, *, louvain_seed):
         "popularity": {
             "spearman": float(rho.statistic) if rho is not None else None,
             "p_value": float(rho.pvalue) if rho is not None and n_items >= 3 else None,
-            "head_fraction": context.head_fraction,
-            "head_hubs": sum(hub["is_head"] for hub in hubs),
+            "head_hubs": head_hubs,
+            "expected_head_hubs_if_independent": len(rank) * len(head_items) / n_items,
+            "p_at_least_head_hubs_if_independent": float(hypergeom.sf(head_hubs - 1, n_items, len(head_items), len(rank))),
         },
+    }, rank
+
+
+def undirected_graph(n_items, sources, targets):
+    import networkx as nx
+    arcs = csr_matrix((np.ones(len(sources), dtype=bool), (sources, targets)), shape=(n_items, n_items))
+    return nx.from_scipy_sparse_array(arcs.maximum(arcs.T), edge_attribute=None)
+
+
+def label_agreement(labels, membership):
+    agreement = {}
+    for name in ("leaf", "level3"):
+        category = labels[name]
+        labeled_items = sum(label is not None for label in category)
+        agreement[name] = {
+            "labeled_items": labeled_items, "classes": len({label for label in category if label is not None}),
+            "nmi": nmi(category, membership) if labeled_items else None,
+            "ami": ami(category, membership) if labeled_items else None,
+        }
+    return agreement
+
+
+def analyze_communities(graph, labels, seed):
+    import networkx as nx
+    n_items = len(graph)
+    if graph.number_of_edges():
+        communities = nx.community.louvain_communities(graph, weight=None, seed=seed)
+        modularity = float(nx.community.modularity(graph, communities, weight=None))
+    else:
+        communities = [{i} for i in range(n_items)]
+        modularity = None
+    membership = np.empty(n_items, dtype=int)
+    for index, community in enumerate(communities):
+        membership[list(community)] = index
+    return {
+        "seed": seed, "undirected_edges": graph.number_of_edges(),
+        "n_communities": len(communities), "modularity": modularity,
+        "community_sizes": sorted((len(c) for c in communities), reverse=True),
+        "category_agreement": label_agreement(labels, membership),
+    }
+
+
+def analyze_graph(adjacency, items, context, labels, *, louvain_seed):
+    """Đo hubness trên đồ thị có hướng và chạy Louvain trên hợp cạnh vô hướng."""
+    n_items = len(items)
+    item_ids = np.arange(1, n_items + 1)
+    sources, targets = directed_edges(adjacency)
+    degree = np.bincount(targets, minlength=n_items)
+    train_counts = np.array([context.train_counts.get(int(item), 0) for item in item_ids])
+    metrics, rank = summarize_degrees(degree, train_counts, context.head_items)
+    metrics["popularity"]["head_fraction"] = context.head_fraction
+    hubs = []
+    for index in rank:
+        item = items[index]
+        hubs.append({
+            "item_id": item["item_id"], "asin": item["asin"],
+            "title": (item.get("metadata") or {}).get("title"),
+            "in_degree": int(degree[index]), "train_interactions": int(train_counts[index]),
+            "is_head": item["item_id"] in context.head_items,
+        })
+    report = {
+        "n_items": n_items,
+        "neighbors_per_item": adjacency.shape[1],
+        "self_edges_excluded": int(np.count_nonzero(adjacency == item_ids[:, None])),
+        "padding_edges_excluded": int(np.count_nonzero(adjacency == 0)),
+        "directed_edges": len(sources),
+        **metrics,
         "top_hubs": hubs,
-        "louvain": {
-            "seed": louvain_seed, "undirected_edges": graph.number_of_edges(),
-            "n_communities": len(communities), "modularity": modularity,
-            "community_sizes": sorted((len(c) for c in communities), reverse=True),
-            "category_agreement": agreement,
-        },
+        "louvain": analyze_communities(undirected_graph(n_items, sources, targets), labels, louvain_seed),
     }
     return report, degree, train_counts
 
@@ -146,7 +175,47 @@ def plot_hubness(path, degree, train_counts):
     plt.close(figure)
 
 
+def load_config(path):
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    keys = ("n_edges", "codebook_size", "block_size", "louvain_seed")
+    if not isinstance(config, dict):
+        raise ValueError("Config đồ thị phải là YAML mapping")
+    for name in keys:
+        if name not in config:
+            raise ValueError(f"Config đồ thị thiếu khóa {name}")
+        minimum = 0 if name == "louvain_seed" else 1
+        if type(config[name]) is not int or config[name] < minimum:
+            raise ValueError(f"{name} phải là số nguyên ≥ {minimum}")
+    return config
+
+
+def load_checkpoint_weights(path):
+    import torch
+
+    key = "gpt2.wte.weight"
+    try:
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    except (EOFError, UnpicklingError, RuntimeError) as error:
+        raise ValueError(f"Không đọc được checkpoint {path.name}: {error}") from error
+    if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get(key), torch.Tensor):
+        raise ValueError(f"Checkpoint {path.name} thiếu tensor {key}")
+    return checkpoint[key]
+
+
+def load_catalog(semantic_ids, processed_dir, splits_dir):
+    verify_preprocessed(processed_dir, splits_dir)
+    items_path = processed_dir / "items.jsonl"
+    items = [row for _, row in read_records(items_path)]
+    labels, _ = load_item_labels(items_path)
+    context = build_evaluation_context((row for _, row in read_records(processed_dir / "train_sequences.jsonl")), items)
+    raw_codes = json.loads(semantic_ids.read_text(encoding="utf-8"))
+    if not isinstance(raw_codes, dict) or raw_codes.keys() != {item["asin"] for item in items}:
+        raise ValueError("Các ASIN trong .sem_ids phải khớp catalog đã xử lý")
+    return np.asarray([raw_codes[item["asin"]] for item in items]), items, context, labels
+
+
 def main(argv=None):
+    _utf8_stdout()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, required=True, help="State dict .pth của RPG")
     parser.add_argument("--semantic-ids", type=Path, required=True, help="File .sem_ids của RPG, khóa là ASIN")
@@ -161,18 +230,9 @@ def main(argv=None):
     try:
         import torch
 
-        verify_preprocessed(args.processed_dir, args.splits_dir)
-        items_path = args.processed_dir / "items.jsonl"
-        train_path = args.processed_dir / "train_sequences.jsonl"
-        items = [row for _, row in read_records(items_path)]
-        labels, _ = load_item_labels(items_path)
-        context = build_evaluation_context((row for _, row in read_records(train_path)), items)
-        raw_codes = json.loads(args.semantic_ids.read_text(encoding="utf-8"))
-        if not isinstance(raw_codes, dict) or raw_codes.keys() != {item["asin"] for item in items}:
-            raise ValueError("Các ASIN trong .sem_ids phải khớp catalog đã xử lý")
-        codes = np.asarray([raw_codes[item["asin"]] for item in items])
-        config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
-        weights = torch.load(args.checkpoint, map_location="cpu", weights_only=True)["gpt2.wte.weight"]
+        config = load_config(args.config)
+        codes, items, context, labels = load_catalog(args.semantic_ids, args.processed_dir, args.splits_dir)
+        weights = load_checkpoint_weights(args.checkpoint)
         adjacency = build_adjacency(
             codes, weights, codebook_size=config["codebook_size"],
             k=config["n_edges"], block_size=config["block_size"],
@@ -189,15 +249,16 @@ def main(argv=None):
                 "config": args.config, "split_manifest": args.splits_dir / "manifest.json",
             }.items()
         }
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        if args.figure:
+            plot_hubness(args.figure, degree, train_counts)
         if args.adjacency_output:
             args.adjacency_output.parent.mkdir(parents=True, exist_ok=True)
             with args.adjacency_output.open("wb") as stream:
                 np.save(stream, adjacency, allow_pickle=False)
-        if args.figure:
-            plot_hubness(args.figure, degree, train_counts)
-    except (KeyError, OSError, ValueError) as error:
+            report["adjacency_sha256"] = sha256_file(args.adjacency_output)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    except (KeyError, OSError, ValueError, TypeError, ImportError, yaml.YAMLError) as error:
         parser.exit(1, f"Lỗi: {error}\n")
     print(f"Đã ghi {args.output}")
     return 0

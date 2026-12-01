@@ -199,7 +199,7 @@ Repo chưa có script tạo lại các file này (`scripts/build_semantic_ids.py
 
 ## Phân tích đồ thị giải mã RPG (phần B)
 
-`src.graph` dựng lại đồ thị OPQ trên CPU từ checkpoint RPG và file `.sem_ids` tương ứng trong gói A bàn giao. Module đối chiếu ASIN với catalog và kiểm tra bộ chia trước khi chạy. Cấu hình mặc định dùng 200 ứng viên mỗi item theo lần chạy Beauty `main_s42`.
+`src.graph` dựng lại đồ thị OPQ trên CPU. Lấy checkpoint `main_s42` và file OPQ `.sem_ids` từ gói RPG trên Drive của A. Module đối chiếu ASIN với catalog và kiểm tra bộ chia trước khi chạy. Cấu hình Beauty dùng 200 ứng viên mỗi item. [Cấu hình nhóm](configs/rpg_main.yaml#L29) · [Lệnh Beauty của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/README.md)
 
 ```bash
 python -m src.graph \
@@ -210,7 +210,7 @@ python -m src.graph \
   --adjacency-output experiments/graph_hubness/adjacency.npy
 ```
 
-Báo cáo ghi phân bố bậc vào, 20 hub, tương quan với tần suất tương tác train và mức khớp giữa cộng đồng Louvain với danh mục. Mảng adjacency giữ tự nối theo bộ giải mã. Hàng `i` ứng với `item_id = i + 1`, giá trị là ID item của RPG. Xem [báo cáo RQ3](reports/graph_hubness.md) và [mã dựng đồ thị của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/genrec/models/RPG/model.py#L144-L227).
+`src.graph` sinh `experiments/graph_hubness/adjacency.npy` qua `--adjacency-output`. Hàng `i` ứng với `item_id = i + 1`, giá trị là ID item của RPG. Báo cáo có lệnh kiểm tra adjacency với mã gốc, tái tạo hai đồ thị đối chứng và chạy Louvain qua mười seed. [Báo cáo RQ3](reports/graph_hubness.md) · [Mã dựng đồ thị của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/genrec/models/RPG/model.py#L144-L227)
 
 ## Đối chiếu luật và k-means với semantic ID (phần C)
 
