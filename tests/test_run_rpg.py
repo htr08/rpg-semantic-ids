@@ -10,7 +10,9 @@ import pytest
 import yaml
 
 from adapters import load_ids as A
+from adapters import rpg_rankings
 from scripts import run_rpg as R
+from src import preprocessing
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 ASINS = ["B001", "B002", "B003"]
@@ -45,6 +47,8 @@ def test_outputs_go_under_root():
     (["--seed", "43"], "main_s43"),
     (["--sent_emb_model", "x/pq", "--seed", "43"], "pq_s43"),              # biến thể không đè main_s43
     (["--checkpoint", "/r/ckpt/main_s42/a.pth"], "main_s42_salvage"),
+    (["--checkpoint", "/r/ckpt/main_s42/a.pth", "--rankings-output", "/r/rankings.jsonl", "--seed", "43"],
+     "main_s42_rankings_s43"),
     (["--sent_emb_model", "x/pq", "--run_id", "custom"], "custom"),
 ])
 def test_default_run_id(argv, expected):
@@ -116,6 +120,8 @@ class FakePipeline:
         FakePipeline.calls.append({"model": model_name, "dataset": dataset_name, "cfg": config_dict,
                                    "argv": list(sys.argv), "checkpoint": checkpoint_path})
         self.trainer = types.SimpleNamespace(saved_model_ckpt="ckpt.pth")
+        self.config = {"max_item_seq_len": 50, "eval_batch_size": 32}
+        self.accelerator = types.SimpleNamespace(device=types.SimpleNamespace(type="cpu"))
 
     def run(self):
         return {"best_epoch": self.best_epoch, "best_val_score": self.best_val,
@@ -205,3 +211,85 @@ def test_main_checkpoint_mode_fills_best_epoch_from_source_run(tmp_path, fake_co
     assert out["run_id"] == "main_s42_salvage" and out["mode"] == "evaluate_only"
     assert out["source_run"] == "main_s42" and out["best_epoch"] == 7 and out["best_val_ndcg10"] == 0.05
     assert fake_code_goc.calls[-1]["cfg"]["steps"] == 0
+
+
+@pytest.fixture
+def export_inputs(tmp_path, monkeypatch, fake_code_goc):
+    checkpoint = tmp_path / "ckpt" / "main_s42" / "a.pth"
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_bytes(b"checkpoint")
+    proc = make_cache(tmp_path)
+    sem_ids = A.sem_ids_path(proc, "sentence-t5-base")
+    sem_ids.write_text(json.dumps({asin: [0] * 32 for asin in ASINS}), encoding="utf-8")
+    processed_dir = tmp_path / "processed"
+    processed_dir.mkdir()
+    (processed_dir / "test.jsonl").write_text("test", encoding="utf-8")
+    splits_dir = tmp_path / "splits"
+    splits_dir.mkdir()
+    (splits_dir / "manifest.json").write_text("manifest", encoding="utf-8")
+    manifest = {
+        "max_history": 50,
+        "artifacts": {"test.jsonl": {"sha256": preprocessing.sha256_file(processed_dir / "test.jsonl")}},
+    }
+
+    def verify(processed, splits):
+        assert (processed, splits) == (processed_dir, splits_dir)
+        return manifest
+
+    monkeypatch.setattr(preprocessing, "verify_preprocessed", verify)
+    monkeypatch.setattr(R, "patch_torchvision_videoreader", lambda: False)
+    return types.SimpleNamespace(
+        checkpoint=checkpoint, sem_ids=sem_ids, splits=splits_dir, manifest=manifest,
+        flags=["--checkpoint", str(checkpoint), "--processed-dir", str(processed_dir),
+               "--splits-dir", str(splits_dir), "--seed", "43"],
+    )
+
+
+def test_main_exports_rankings_and_provenance(tmp_path, monkeypatch, fake_code_goc, export_inputs):
+    output = tmp_path / "rankings.jsonl"
+    torch = types.ModuleType("torch")
+    torch.__version__ = "test-version"
+    monkeypatch.setitem(sys.modules, "torch", torch)
+
+    def export(pipeline, processed, path, *, overwrite):
+        assert not overwrite
+        assert path == output and processed == tmp_path / "processed"
+        assert fake_code_goc.calls[-1]["cfg"]["steps"] == 0
+        path.write_bytes(b'{"user_id": 1, "ranked_items": [2]}\n')
+        return pipeline.run(), 1, 1
+
+    monkeypatch.setattr(rpg_rankings, "run_with_rankings", export)
+    result = run(tmp_path, *export_inputs.flags, "--rankings-output", str(output))
+    metadata = result["ranking_export"]
+    assert result["run_id"] == "main_s42_rankings_s43" and result["gpu_hours"] == 0
+    assert metadata["inference_seed"] == 43 and metadata["sha256"] == preprocessing.sha256_file(output)
+    assert metadata["checkpoint_sha256"] == preprocessing.sha256_file(export_inputs.checkpoint)
+    assert metadata["semantic_ids_sha256"] == preprocessing.sha256_file(export_inputs.sem_ids)
+    assert metadata["test_split_file_sha256"] == export_inputs.manifest["artifacts"]["test.jsonl"]["sha256"]
+    assert metadata["split_manifest_sha256"] == preprocessing.sha256_file(export_inputs.splits / "manifest.json")
+    assert metadata["eval_batch_size"] == 32
+
+
+@pytest.mark.parametrize("target", ["checkpoint", "sem_ids", "results"])
+def test_main_rejects_collision_before_loading_checkpoint(tmp_path, fake_code_goc, export_inputs, target):
+    path = (R.results_path(tmp_path, "main_s42_rankings_s43") if target == "results"
+            else getattr(export_inputs, target))
+    with pytest.raises(ValueError, match="Đường dẫn ranking phải khác"):
+        run(tmp_path, *export_inputs.flags, "--rankings-output", str(path), "--overwrite_results")
+    assert fake_code_goc.calls == []
+
+
+def test_main_rejects_existing_ranking_before_pipeline_initialization(tmp_path, fake_code_goc, export_inputs):
+    output = tmp_path / "rankings.jsonl"
+    output.write_text("cũ", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        run(tmp_path, *export_inputs.flags, "--rankings-output", str(output))
+    assert fake_code_goc.calls == []
+    assert output.read_text(encoding="utf-8") == "cũ"
+
+
+def test_main_rejects_mismatched_history_length(tmp_path, monkeypatch, export_inputs):
+    export_inputs.manifest["max_history"] = 12
+    monkeypatch.setattr(rpg_rankings, "run_with_rankings", lambda *a, **kw: pytest.fail("không được chấm"))
+    with pytest.raises(ValueError, match="max_item_seq_len=50.*max_history=12"):
+        run(tmp_path, *export_inputs.flags, "--rankings-output", str(tmp_path / "rankings.jsonl"))

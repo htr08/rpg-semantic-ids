@@ -33,7 +33,7 @@ Chế độ ``--checkpoint`` chỉ chấm test: code gốc trả ``best_epoch`` 
 
 Dùng ``--rankings-output`` cùng ``--checkpoint`` để xuất top-K của lượt chấm test theo mapping chung.
 
-Phụ trách: A.
+Phụ trách: A (huấn luyện và chấm RPG), B (xuất ranking).
 """
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--epochs", type=int, default=150)
     p.add_argument("--run_id", default=None,
-                   help="mặc định main_s<seed>, <tên>_s<seed> khi dùng adapter, <run gốc>_salvage khi --checkpoint")
+                   help="mặc định main_s<seed>, <tên>_s<seed>, <run gốc>_salvage hoặc <run gốc>_rankings_s<seed>")
     p.add_argument("--cache_name", default="cache", help="thư mục cache bên trong --root")
     p.add_argument("--sent_emb_model", default=DEFAULT_SENT_EMB_MODEL,
                    help="adapter: 'x/<tên>' để code gốc đọc file <tên>.sent_emb hoặc <tên>_OPQ32,IVF1,PQ32x8.sem_ids")
@@ -72,7 +72,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--rankings-output", type=Path, help="xuất ranking test JSONL từ checkpoint")
     p.add_argument("--processed-dir", type=Path, default=PROJECT_ROOT / "data" / "processed")
     p.add_argument("--splits-dir", type=Path, default=PROJECT_ROOT / "data" / "splits")
-    p.add_argument("--overwrite_results", action="store_true", help="cho phép ghi đè results/<run_id>.json")
+    p.add_argument("--overwrite_results", action="store_true",
+                   help="cho phép ghi đè cả JSON kết quả và ranking nếu có")
     args = p.parse_args(argv)
     if args.rankings_output and not args.checkpoint:
         p.error("--rankings-output cần --checkpoint")
@@ -90,7 +91,8 @@ def default_run_id(args: argparse.Namespace) -> str:
     if args.run_id:
         return args.run_id
     if args.checkpoint:
-        return f"{Path(args.checkpoint).parent.name}_salvage"
+        source = Path(args.checkpoint).parent.name
+        return f"{source}_rankings_s{args.seed}" if args.rankings_output else f"{source}_salvage"
     name = adapter_name(args)
     return f"main_s{args.seed}" if name is None else f"{name}_s{args.seed}"
 
@@ -216,7 +218,7 @@ def main(argv: Sequence[str] | None = None) -> dict:
         from adapters.rpg_rankings import run_with_rankings
         from src.preprocessing import sha256_file, verify_preprocessed
 
-        verify_preprocessed(args.processed_dir, args.splits_dir)
+        manifest = verify_preprocessed(args.processed_dir, args.splits_dir)
         cache = processed_dir(cfg["cache_dir"], cfg["category"])
         encoder = os.path.basename(args.sent_emb_model)
         sem_ids = sem_ids_path(cache, encoder, cfg["n_codebook"], cfg["codebook_size"])
@@ -236,6 +238,9 @@ def main(argv: Sequence[str] | None = None) -> dict:
     pipe = Pipeline(model_name="RPG", dataset_name="AmazonReviews2014",
                     checkpoint_path=args.checkpoint, config_dict=cfg)
     if args.rankings_output:
+        if pipe.config["max_item_seq_len"] != manifest["max_history"]:
+            raise ValueError(f"max_item_seq_len={pipe.config['max_item_seq_len']} của RPG không khớp "
+                             f"max_history={manifest['max_history']} của dữ liệu đã xử lý")
         res, users, top_k = run_with_rankings(
             pipe, args.processed_dir, args.rankings_output, overwrite=args.overwrite_results,
         )
@@ -261,10 +266,12 @@ def main(argv: Sequence[str] | None = None) -> dict:
         if device.type == "cpu":
             out["gpu_hours"] = 0
         out["ranking_export"] = {
-            "split": "test", "users": users, "top_k": top_k, "path": str(args.rankings_output),
+            "split": "test", "inference_seed": args.seed, "users": users, "top_k": top_k,
+            "path": str(args.rankings_output),
             "sha256": sha256_file(args.rankings_output),
             "checkpoint_sha256": sha256_file(args.checkpoint),
             "semantic_ids_sha256": sha256_file(sem_ids),
+            "test_split_file_sha256": manifest["artifacts"]["test.jsonl"]["sha256"],
             "split_manifest_sha256": sha256_file(args.splits_dir / "manifest.json"),
             "device": str(device), "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
             "torch_version": str(torch.__version__), "eval_batch_size": pipe.config["eval_batch_size"],
