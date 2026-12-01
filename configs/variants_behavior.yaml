@@ -27,4 +27,4 @@ train:
 control:                          # thí nghiệm kiểm soát theo review: khối 8 mã hành vi xáo giữa các item
   run_name: hybshuf
   command: python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 --out semantic_ids_hybshuf.npy
-  seeds: [42]
+  seeds: [42, 43, 44]

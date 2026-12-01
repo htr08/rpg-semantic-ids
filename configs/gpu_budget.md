@@ -8,7 +8,7 @@ Người theo dõi: thành viên A. Cập nhật sau mỗi lần train.
 - RQ1 ngày 24/11 trên Kaggle (PQ bản đầu và ngẫu nhiên, mỗi biến thể 3 seed, 8,66 giờ) nâng tổng lên khoảng 16,51/45 giờ, còn khoảng 28,49 giờ. PQ bản đầu (4,53 giờ) bị bỏ sau review 25/11 (xem `reports/decisions.md`) nhưng giờ GPU vẫn tính.
 - RQ1 ngày 26/11 trên Colab (PQ và RQ, mỗi biến thể 3 seed, 8,54 giờ) nâng tổng lên khoảng 25,05/45 giờ, còn khoảng 19,95 giờ. RQ1 đã đủ 4 biến thể × 3 seed.
 - Nền tảng: Google Colab (chính) + Kaggle (dự phòng, chạy song song từ Tuần 3). Mọi output ghi vào Drive `MyDrive/rpg/`.
-- Ngân sách trần: 45 giờ GPU. Đã dùng khoảng 33,62 giờ (30/11): RQ1 và nâng cấp chính đã đủ 3 seed, cộng 1 lần kiểm tra nền tảng (`random_colab_s42`, 1,43 giờ) và 1 lần kiểm soát (`hybshuf_s42`, 1,62 giờ). Còn khoảng 11,4 giờ cho dự phòng; đóng băng thí nghiệm 5/12.
+- Ngân sách trần: 45 giờ GPU. Đã dùng khoảng 36,10 giờ (30/11): RQ1 và nâng cấp chính đã đủ 3 seed, cộng 1 lần kiểm tra nền tảng (`random_colab_s42`, 1,43 giờ) và 3 lần kiểm soát (`hybshuf_s42–44`, 4,10 giờ). Còn khoảng 8,9 giờ cho dự phòng; đóng băng thí nghiệm 5/12.
 - Ngưỡng cảnh báo: 80% ngân sách (36 giờ) → áp dụng danh sách cắt giảm trong `docs/project_plan.md`, mục 1.3.
 
 ## Kế hoạch các lần train
@@ -18,7 +18,7 @@ Người theo dõi: thành viên A. Cập nhật sau mỗi lần train.
 | 1 | `rpg_main` | 42, 43, 44 | 3 | Cấu hình chính, không cắt giảm. **Xong 14/11** |
 | 2 | `pq_s*`, `rq_s*`, `random_s*` | 42, 43, 44 | 12 (9 dùng + 3 PQ bản đầu đã bỏ) | RQ1. 3 seed vì chênh lệch giữa các seed của main khoảng 8%. Ngẫu nhiên xong 24/11; PQ (bản đầu bị bỏ) và RQ xong 26/11 trên Colab |
 | 3 | `beh_s42`, `hyb_s*` | 42 (beh); 42, 43, 44 (hyb) | 4 | Nâng cấp chính (`configs/variants_behavior.yaml`). `beh` (ghép α = 0,25 + OPQ) 1 seed ngày 27/11 rồi bỏ; `hyb` (24 mã văn bản + 8 mã hành vi, PQ) **xong 27/11** |
-| 3b | `hybshuf_s42` | 42 | 1 | Thí nghiệm kiểm soát theo review PR `upgrade/hybrid-ids`: `hyb` với khối 8 mã hành vi xáo giữa các item (notebook v9.6). **Xong 30/11** |
+| 3b | `hybshuf_s42–44` | 42, 43, 44 | 3 | Thí nghiệm kiểm soát theo review PR `upgrade/hybrid-ids`: `hyb` với khối 8 mã hành vi xáo giữa các item (notebook v9.6). **Xong 30/11** |
 | 4 | Dự phòng | – | 2 | Đã dùng 1 lần: `random_colab_s42` (kiểm tra nền tảng, 29/11) |
 | 5 | SASRec-BCE theo S³-Rec | 42, 43, 44 | 3 | **Xong 20/11**, best epoch 54/78/54 |
 | 6 | Kiểm tra adapter (Cổng 2) | 42 | 1 + 1 thử chế độ (a) | **Xong 23/11**, kết quả giống hệt `main_s42` |
@@ -60,6 +60,8 @@ Người theo dõi: thành viên A. Cập nhật sau mỗi lần train.
 | 27/11 | `hyb_s44` (nâng cấp chính) | 44 | Colab | 1,15 | ≈ 30,57 | ≈ 14,43 |
 | 29/11 | `random_colab_s42` (kiểm tra nền tảng, review PR `rq1/analysis`) | 42 | Colab | 1,43 | ≈ 32,00 | ≈ 13,00 |
 | 30/11 | `hybshuf_s42` (kiểm soát, review PR `upgrade/hybrid-ids`) | 42 | Colab | 1,62 | ≈ 33,62 | ≈ 11,38 |
+| 30/11 | `hybshuf_s43` (kiểm soát) | 43 | Colab | 1,20 | ≈ 34,82 | ≈ 10,18 |
+| 30/11 | `hybshuf_s44` (kiểm soát) | 44 | Colab | 1,28 | ≈ 36,10 | ≈ 8,90 |
 
 Các lượt SASRec dùng `elapsed_seconds / 3600` trong `run.json` hoặc
 `run_seconds / 3600` trong `result.json` làm ước tính thời gian chạy
