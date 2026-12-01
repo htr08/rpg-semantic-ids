@@ -170,9 +170,11 @@ def test_metric_mismatch_does_not_publish_rankings(evaluation, tmp_path):
 
     evaluation.run = mismatched_run
     output = tmp_path / "rankings.jsonl"
+    visited = {}
     with pytest.raises(ValueError, match="ndcg@2 lệch"):
-        run_with_rankings(evaluation, tmp_path, output)
+        run_with_rankings(evaluation, tmp_path, output, visited=visited)
     assert not output.exists()
+    assert visited == {}
 
 
 def test_export_requires_a_checkpoint():

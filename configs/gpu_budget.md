@@ -2,6 +2,9 @@
 
 Người theo dõi: thành viên A. Cập nhật sau mỗi lần train.
 
+Sáu lượt xuất ranking và phép thử seed giải mã cho `hyb_s42` chạy chấm checkpoint
+trên RTX 4060 cục bộ, ngoài ngân sách Colab/Kaggle 45 giờ.
+
 - Thực tế: 1,2–1,6 giờ/lần train RPG trên Colab T4 (trung bình 1,37 giờ qua 3 seed main, 14/11); ước tính ban đầu 3–4 giờ.
 - SASRec-BCE theo S³-Rec hoàn tất 3 seed ngày 20/11 với khoảng 0,54 giờ. Tổng thời gian gồm các lần chạy thử và chạy chính là khoảng 5,98/45 giờ, còn khoảng 39,02 giờ.
 - Kiểm tra adapter ngày 23/11 (chế độ a 0,11 giờ; Cổng 2 1,71 giờ; chấm lại 0,05 giờ) nâng tổng lên khoảng 7,85/45 giờ, còn khoảng 37,15 giờ.

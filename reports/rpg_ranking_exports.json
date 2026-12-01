@@ -5,13 +5,14 @@
     "keep_seen": true,
     "users": 22363,
     "top_k": 10,
-    "split_sha256": "5c423ba1c6e5ff5f24147bffc700bfc57f545bd670014697bd0031eeb2719ea5",
+    "test_split_file_sha256": "5c423ba1c6e5ff5f24147bffc700bfc57f545bd670014697bd0031eeb2719ea5",
     "split_manifest_sha256": "fa76326332742815bff360dc663f94b94785628bc58cd6b0a5b7a016777c5510"
   },
   "runs": [
     {
       "run": "main_s42",
       "seed": 42,
+      "inference_seed": 42,
       "model": "opq",
       "checkpoint": "main_s42-run_rpg.py-Nov-14-2026_16-24-f3eab8.pth",
       "checkpoint_sha256": "cb71ba24a8b387d4a8f2a053197726fde058c6a2c36060aed4d376fa629596ee",
@@ -32,13 +33,14 @@
       "absolute_ndcg_at_10_difference": 7.947997197083057e-06,
       "users_with_seen_item_in_top_10": 7476,
       "reference_checkpoint_rescore": {
-        "seed": 42,
+        "rescore_seed": 42,
         "ndcg@10": 0.03985993564128876
       }
     },
     {
       "run": "main_s43",
       "seed": 43,
+      "inference_seed": 43,
       "model": "opq",
       "checkpoint": "main_s43-run_rpg.py-Nov-14-2026_18-21-68d309.pth",
       "checkpoint_sha256": "2bf7292287c8356356812c590cc3970d213784445475d616b95334c345ea523f",
@@ -59,13 +61,14 @@
       "absolute_ndcg_at_10_difference": 5.8250333313671077e-05,
       "users_with_seen_item_in_top_10": 7455,
       "reference_checkpoint_rescore": {
-        "seed": 42,
+        "rescore_seed": 42,
         "ndcg@10": 0.042688559740781784
       }
     },
     {
       "run": "main_s44",
       "seed": 44,
+      "inference_seed": 44,
       "model": "opq",
       "checkpoint": "main_s44-run_rpg.py-Nov-14-2026_19-38-a57169.pth",
       "checkpoint_sha256": "1e91722a2a8f6969a608ede02cbdc784502d61c95de4cffcc89c95d879a82806",
@@ -89,6 +92,7 @@
     {
       "run": "hyb_s42",
       "seed": 42,
+      "inference_seed": 42,
       "model": "hybrid",
       "checkpoint": "hyb_s42-run_rpg.py-Nov-26-2026_18-30-6c3d46.pth",
       "checkpoint_sha256": "2384fab5eb37bafff8c565e3b45c8d8af81cfc8c8e6b3fbf5482a9ab6dfd900f",
@@ -112,6 +116,7 @@
     {
       "run": "hyb_s43",
       "seed": 43,
+      "inference_seed": 43,
       "model": "hybrid",
       "checkpoint": "hyb_s43-run_rpg.py-Nov-27-2026_02-59-a5bac5.pth",
       "checkpoint_sha256": "801fb71c0a4558da4f4fc0bc12758ca5fd9b4bfc44b3ef3bbd0f0fda78b82a62",
@@ -135,6 +140,7 @@
     {
       "run": "hyb_s44",
       "seed": 44,
+      "inference_seed": 44,
       "model": "hybrid",
       "checkpoint": "hyb_s44-run_rpg.py-Nov-27-2026_03-01-b04ed1.pth",
       "checkpoint_sha256": "a081fc861bd28d0b28c5880d6863fb232122be08fd85dc12e605b9a4e7a3209c",
@@ -175,5 +181,48 @@
     "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
     "torch_version": "2.8.0+cu129",
     "eval_batch_size": 32
+  },
+  "hybrid_rng_check": {
+    "checkpoint_run": "hyb_s42",
+    "runs": [
+      {
+        "inference_seed": 42,
+        "rankings_sha256": "d3819e123b5d714883974db41b5f44ba5c3f551059b70da014fdffcec77ea5ed",
+        "recall@5": 0.05442024773062648,
+        "recall@10": 0.07990877789205383,
+        "ndcg@5": 0.03749002847786562,
+        "ndcg@10": 0.045736780996187595
+      },
+      {
+        "inference_seed": 43,
+        "rankings_sha256": "d62be5a164c2dcc19aee7c8bddce3ea9fbeb07fdfce2983c706f14e8a821465d",
+        "recall@5": 0.05450968116978938,
+        "recall@10": 0.080221794929124,
+        "ndcg@5": 0.03747291432367386,
+        "ndcg@10": 0.045782397215224
+      },
+      {
+        "inference_seed": 44,
+        "rankings_sha256": "2b8b2d56e1c4b74147d081adf67a8713536f255db730e576335614f4d614424a",
+        "recall@5": 0.05455439788937084,
+        "recall@10": 0.080221794929124,
+        "ndcg@5": 0.037588095712322585,
+        "ndcg@10": 0.04587685780564438
+      }
+    ],
+    "summary": {
+      "ndcg@10": {
+        "mean": 0.04579867867235199,
+        "sample_std": 7.1443631777478e-05,
+        "min": 0.045736780996187595,
+        "max": 0.04587685780564438
+      },
+      "recall@10": {
+        "mean": 0.08011745591676728,
+        "sample_std": 0.0001807204706133989,
+        "min": 0.07990877789205383,
+        "max": 0.080221794929124
+      }
+    }
   }
 }
