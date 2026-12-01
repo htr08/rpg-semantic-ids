@@ -1,6 +1,7 @@
 """Tổng hợp đánh giá RQ4 và đo mức xuất hiện của hub trong top-10 (thành viên B)."""
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -8,13 +9,13 @@ from statistics import mean, stdev
 
 import numpy as np
 import yaml
-from scipy.stats import spearmanr
+from scipy.stats import spearmanr, ttest_ind
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 
 from scripts.paired_t_test import load_scores, paired_t_test
 from src.evaluate import (
-    COLD_START_GROUPS, build_evaluation_context, category_diversity, load_rankings, load_split,
+    _cold_start_scores, build_evaluation_context, category_diversity, load_rankings, load_split,
 )
 from src.preprocessing import ROOT, read_records, sha256_file, verify_preprocessed, write_json
 
@@ -22,11 +23,12 @@ METRICS = (
     "recall@5", "recall@10", "ndcg@5", "ndcg@10",
     "coverage@10", "long_tail_ratio@10", "category_diversity@10",
 )
+SEED_METRICS = ("ndcg@10", "recall@10", "coverage@10", "long_tail_ratio@10")
 
 
-def load_model(runs, user_ids, inputs):
+def load_model(runs, user_ids, inputs, *, artifacts_root=ROOT):
     """Kiểm tra thí nghiệm chấm cùng dữ liệu và gộp điểm mỗi user qua các seed."""
-    directories = [ROOT / path for path in runs.values()]
+    directories = [artifacts_root / path for path in runs.values()]
     signature = ("test", inputs["split"], inputs["manifest"], False)
     by_metric = {metric: [] for metric in METRICS}
     provenance = {}
@@ -47,6 +49,7 @@ def load_model(runs, user_ids, inputs):
             "metrics_sha256": sha256_file(report_path),
             "rankings_sha256": rankings_digest,
             "per_user_sha256": sha256_file(directory / "per_user.csv"),
+            "metrics": {key: report["metrics"][key] for key in SEED_METRICS},
         }
     scores, _ = load_scores(directories, signature)
     if scores.keys() != set(user_ids):
@@ -62,6 +65,8 @@ def load_model(runs, user_ids, inputs):
 
 def segment_users(histories, context, *, n_clusters, seed):
     """Phân cụm chỉ từ train, sắp cụm theo độ dài lịch sử trung bình."""
+    if not histories or any(not history for history in histories):
+        raise ValueError("Mỗi user phải có lịch sử train để phân khúc")
     features = np.array([
         (len(history), category_diversity(history, context.item_categories),
          sum(item in context.head_items for item in history) / len(history))
@@ -96,10 +101,49 @@ def segment_users(histories, context, *, n_clusters, seed):
 
 def group_scores(mask, scores):
     """Trung bình NDCG@10 của các user trong nhóm, với cùng trọng số mỗi user."""
+    count = int(mask.sum())
     return {
-        "users": int(mask.sum()),
-        "ndcg@10": {name: float(values[mask].mean()) if mask.any() else None for name, values in scores.items()},
+        "users": count,
+        "ndcg@10": {name: float(values[mask].mean()) if count else None for name, values in scores.items()},
     }
+
+
+def cold_start_by_model(users, scores, split, train_counts):
+    """Dùng các nhóm tần suất và quy tắc điểm từ bộ chấm chung."""
+    results = {
+        model: _cold_start_scores(users, {"ndcg@10": values}, split, train_counts)
+        for model, values in scores.items()
+    }
+    shared = next(iter(results.values()))
+    groups = [
+        {
+            "min": group["min_train_interactions"], "max": group["max_train_interactions"], "users": group["users"],
+            "ndcg@10": {model: result["groups"][index]["ndcg@10"] for model, result in results.items()},
+        }
+        for index, group in enumerate(shared["groups"])
+    ]
+    return {**shared, "groups": groups}
+
+
+def compare_training_seeds(models, comparison, reference):
+    """Welch hai phía với một quan sát cho mỗi lần train, giữ cố định bộ ID mỗi mô hình."""
+    left = models[comparison]["runs"].values()
+    right = models[reference]["runs"].values()
+    if min(len(left), len(right)) < 2:
+        raise ValueError("Kiểm định theo seed cần ít nhất hai lần train cho mỗi mô hình")
+    results = {}
+    for metric in SEED_METRICS:
+        a = [run["metrics"][metric] for run in left]
+        b = [run["metrics"][metric] for run in right]
+        statistic = p_value = None
+        if np.ptp(a) or np.ptp(b):
+            test = ttest_ind(a, b, equal_var=False)
+            statistic, p_value = float(test.statistic), float(test.pvalue)
+        elif a[0] == b[0]:
+            statistic, p_value = 0.0, 1.0
+        results[metric] = {"mean_difference": mean(a) - mean(b), "statistic": statistic, "p_value": p_value}
+    return {"model": comparison, "reference": reference, "n_model": len(left),
+            "n_reference": len(right), "metrics": results}
 
 
 def graph_indegree(adjacency, n_items):
@@ -112,6 +156,11 @@ def graph_indegree(adjacency, n_items):
     return np.bincount(neighbors.astype(np.int64, copy=False), minlength=n_items + 1)[1:]
 
 
+def indegree_sha256(indegree):
+    """Băm số cạnh vào theo thứ tự item ID bằng int64 little-endian."""
+    return hashlib.sha256(np.asarray(indegree, dtype="<i8").tobytes()).hexdigest()
+
+
 def exposure(indegree, rankings):
     """So bậc vào và tần suất top-10 trên toàn catalog, kể cả item chưa được gợi ý."""
     n_items = len(indegree)
@@ -122,18 +171,27 @@ def exposure(indegree, rankings):
     hubs = np.lexsort((items, -indegree))[:20]
     slots = int(counts.sum())
     rho = spearmanr(indegree, counts) if np.ptp(indegree) and np.ptp(counts) else None
+    hub_slots = int(counts[hubs].sum())
+    expected_per_item = slots / n_items
+    leading_hubs = hubs[np.lexsort((hubs, -counts[hubs]))[:2]]
+    leading_slots = int(counts[leading_hubs].sum())
     result = {
         "spearman": float(rho.statistic) if rho is not None else None,
         "p_value": float(rho.pvalue) if rho is not None and n_items >= 3 else None,
         "top10_slots": slots,
         "item_coverage": int(np.count_nonzero(counts)),
-        "hub_slots": int(counts[hubs].sum()),
-        "hub_share": float(counts[hubs].sum() / slots) if slots else None,
+        "hub_slots": hub_slots,
+        "hub_share": hub_slots / slots if slots else None,
+        "uniform_expected_slots_per_item": expected_per_item,
+        "hubs_above_uniform_expected_slots": int(np.count_nonzero(counts[hubs] > expected_per_item)),
+        "two_most_exposed_hubs": (leading_hubs + 1).tolist(),
+        "two_most_exposed_hubs_slots": leading_slots,
+        "two_most_exposed_hubs_share_of_hub_slots": leading_slots / hub_slots if hub_slots else None,
     }
     return result, counts
 
 
-def analyze(config, processed_dir, splits_dir):
+def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
     verify_preprocessed(processed_dir, splits_dir)
     train_path = processed_dir / "train_sequences.jsonl"
     items_path = processed_dir / "items.jsonl"
@@ -152,16 +210,12 @@ def analyze(config, processed_dir, splits_dir):
 
     model_reports, user_scores = {}, {}
     for name, spec in config["models"].items():
-        model, scores = load_model(spec["runs"], users, inputs)
+        model, scores = load_model(spec["runs"], users, inputs, artifacts_root=artifacts_root)
         model_reports[name] = {"label": spec["label"], **model}
         user_scores[name] = scores
     scores = {name: np.array([values[user] for user in users]) for name, values in user_scores.items()}
     segments = [{**profile, **group_scores(mask, scores)} for profile, mask in zip(profiles, groups, strict=True)]
-    frequencies = np.array([context.train_counts[split[user]["target"]] for user in users])
-    cold_start = [
-        {"min": low, "max": high, **group_scores((low <= frequencies) & (frequencies <= high), scores)}
-        for low, high in COLD_START_GROUPS
-    ]
+    cold_start = cold_start_by_model(users, scores, split, context.train_counts)
     reference = config["reference_model"]
     paired = {
         name: paired_t_test(values, user_scores[reference])
@@ -169,15 +223,16 @@ def analyze(config, processed_dir, splits_dir):
     }
 
     graph = config["hub_exposure"]
-    adjacency_path = ROOT / graph["adjacency"]
-    if sha256_file(adjacency_path) != graph["sha256"]:
-        raise ValueError("Adjacency không khớp checksum của đồ thị tham chiếu")
+    adjacency_path = artifacts_root / graph["adjacency"]
     n_items = len(context.catalog)
     indegree = graph_indegree(np.load(adjacency_path, allow_pickle=False), n_items)
+    degree_hash = indegree_sha256(indegree)
+    if degree_hash != graph["indegree_sha256"]:
+        raise ValueError("Vector bậc vào không khớp checksum của đồ thị tham chiếu")
     hubs = np.lexsort((np.arange(1, n_items + 1), -indegree))[:20]
     correlations, exposure_counts = {}, {}
     for name, seed in graph["runs"].items():
-        rankings = load_rankings(ROOT / config["models"][name]["runs"][seed] / "rankings.jsonl")
+        rankings = load_rankings(artifacts_root / config["models"][name]["runs"][seed] / "rankings.jsonl")
         if rankings.keys() != split.keys():
             raise ValueError(f"Ranking hub của {name} không khớp user test")
         result, counts = exposure(indegree, rankings)
@@ -188,17 +243,26 @@ def analyze(config, processed_dir, splits_dir):
         "protocol": {"split": "test", "ks": [5, 10], "exclude_seen": False, "users": len(users),
                      "catalog_items": n_items, "inputs_sha256": inputs},
         "models": model_reports,
-        "cold_start": {"groups": cold_start, "users_above_20": int((frequencies > COLD_START_GROUPS[-1][1]).sum())},
+        "popularity_baseline": {
+            "head_catalog_fraction": len(context.head_items) / n_items,
+            "train_interaction_head_share": sum(context.train_counts[item] for item in context.head_items)
+            / sum(context.train_counts.values()),
+            "test_target_head_share": sum(row["target"] in context.head_items for row in split.values()) / len(users),
+        },
+        "cold_start": cold_start,
         "segmentation": {"method": method, "groups": segments},
         "paired_t_test": {"metric": "ndcg@10", "reference": reference, "comparisons": paired},
         "hub_exposure": {
-            "adjacency": graph["adjacency"], "adjacency_sha256": graph["sha256"], "hubs": len(hubs),
+            "adjacency": graph["adjacency"], "adjacency_sha256": sha256_file(adjacency_path),
+            "indegree_sha256": degree_hash, "hubs": len(hubs),
             "hub_catalog_fraction": len(hubs) / n_items,
             "runs": correlations,
             "top_hubs": [{"item_id": int(i + 1), "in_degree": int(indegree[i]),
                           "top10_count": {name: int(values[i]) for name, values in exposure_counts.items()}} for i in hubs],
         },
     }
+    if config.get("seed_comparison_model"):
+        report["seed_welch_t_test"] = compare_training_seeds(model_reports, config["seed_comparison_model"], reference)
     return report, indegree, exposure_counts
 
 
@@ -206,7 +270,7 @@ def plot_results(output, report, indegree, exposure_counts):
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
-    from matplotlib.ticker import PercentFormatter
+    from matplotlib.ticker import FuncFormatter
 
     output.mkdir(parents=True, exist_ok=True)
     figure, axes = plt.subplots(1, 2, figsize=(11, 4.2), layout="constrained")
@@ -215,15 +279,17 @@ def plot_results(output, report, indegree, exposure_counts):
     models = report["models"]
     axes[0].set(xlabel="Tần suất tương tác train của item đích", ylabel="NDCG@10",
                 title="Cold-start theo item")
-    axes[1].set(xlabel="Phân khúc theo lịch sử train", title="NDCG theo phân khúc")
+    axes[1].set(xlabel="Phân khúc theo lịch sử train", ylabel="NDCG@10", title="NDCG theo phân khúc")
+    cold_labels = [f"{g['min']}–{g['max']}\n(n={g['users']:,})".replace(",", ".") for g in cold]
+    segment_labels = [f"Nhóm {g['segment']}\n(n={g['users']:,})".replace(",", ".") for g in segments]
     for axis, groups, labels in (
-        (axes[0], cold, [f"{g['min']}–{g['max']}\n(n={g['users']:,})" for g in cold]),
-        (axes[1], segments, [f"Nhóm {g['segment']}\n(n={g['users']:,})" for g in segments]),
+        (axes[0], cold, cold_labels),
+        (axes[1], segments, segment_labels),
     ):
         for name, model in models.items():
             axis.plot(range(len(groups)), [g["ndcg@10"][name] for g in groups], marker="o", label=model["label"])
         axis.set_xticks(range(len(groups)), labels)
-        axis.yaxis.set_major_formatter(PercentFormatter(1))
+        axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{100 * value:.1f}%".replace(".", ",")))
         axis.set_ylim(bottom=0)
         axis.grid(axis="y", alpha=.22)
     figure.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=3, frameon=False)
@@ -231,12 +297,17 @@ def plot_results(output, report, indegree, exposure_counts):
     plt.close(figure)
 
     figure, axes = plt.subplots(1, len(exposure_counts), figsize=(10.5, 3.9), layout="constrained", squeeze=False)
+    hubs = np.array([item["item_id"] - 1 for item in report["hub_exposure"]["top_hubs"]])
     for axis, (name, values) in zip(axes[0], exposure_counts.items(), strict=True):
         run = report["hub_exposure"]["runs"][name]
-        rho = f"{run['spearman']:.3f}" if run["spearman"] is not None else "—"
+        rho = f"{run['spearman']:.3f}".replace(".", ",") if run["spearman"] is not None else "—"
+        p_value = f" · p = {run['p_value']:.2g}".replace(".", ",") if run["p_value"] is not None else ""
         axis.scatter(indegree, np.log10(1 + values), s=7, alpha=.22, color="#24639f", linewidths=0)
+        axis.scatter(indegree[hubs], np.log10(1 + values[hubs]), s=22, color="#b74826", label="Hub top-20", zorder=3)
         axis.set(xlabel="Bậc vào đồ thị tham chiếu", ylabel="log₁₀(1 + số lần xuất hiện trong top-10)",
-                 title=f"{models[name]['label']} seed {run['seed']}  ·  ρ = {rho}")
+                 title=f"{models[name]['label']} seed {run['seed']}  ·  ρ = {rho}{p_value}")
+        axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}".replace(".", ",")))
+        axis.legend(loc="upper right", frameon=False)
         axis.grid(axis="y", alpha=.22)
     figure.savefig(output / "rpg_hub_exposure.png", dpi=150)
     plt.close(figure)
@@ -247,12 +318,15 @@ def main(argv=None):
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "rq4_analysis.yaml")
     parser.add_argument("--processed-dir", type=Path, default=ROOT / "data" / "processed")
     parser.add_argument("--splits-dir", type=Path, default=ROOT / "data" / "splits")
+    parser.add_argument("--artifacts-root", type=Path, default=ROOT, help="Thư mục gốc của ranking và adjacency")
     parser.add_argument("--output", type=Path, required=True, help="Báo cáo JSON")
     parser.add_argument("--figures-dir", type=Path, help="Thư mục biểu đồ")
     args = parser.parse_args(argv)
     try:
         config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
-        report, indegree, exposure_counts = analyze(config, args.processed_dir, args.splits_dir)
+        report, indegree, exposure_counts = analyze(
+            config, args.processed_dir, args.splits_dir, artifacts_root=args.artifacts_root,
+        )
         report["protocol"]["config_sha256"] = sha256_file(args.config)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         write_json(args.output, report)
@@ -260,7 +334,7 @@ def main(argv=None):
             plot_results(args.figures_dir, report, indegree, exposure_counts)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"Lỗi: {error}\n")
-    print(f"Đã ghi {args.output}")
+    print(f"Saved {args.output}")
     return 0
 
 

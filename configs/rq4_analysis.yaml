@@ -31,13 +31,15 @@ models:
       44: experiments/rpg_ranking_export/hyb_s44/test
 
 reference_model: opq
+seed_comparison_model: hybrid
 segments:
   n_clusters: 3
   seed: 42
 hub_exposure:
   # Đồ thị OPQ main_s42 do PR 1 xuất, hàng i ứng với item_id i + 1.
   adjacency: experiments/graph_hubness/adjacency.npy
-  sha256: c4a904326607fc5c8ee4c0b3920f5db7169cc096226b6e2e3b3baca0ba3df90b
+  # Băm vector bậc vào theo item ID để chấp nhận các thứ tự hòa điểm tương đương.
+  indegree_sha256: ac05ba101a0d5452ebe8be0264fce2c7923e50b4a55e7b770b9f455429a2b33a
   runs:
     opq: 42
     sasrec: 42

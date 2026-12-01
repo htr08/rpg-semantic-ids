@@ -1,19 +1,25 @@
 """Kiểm tra gộp điểm theo user, phân khúc train và phép đo hub trong top-10."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
+from sklearn.exceptions import ConvergenceWarning
 
-from scripts.analyze_rq4 import METRICS, exposure, graph_indegree, load_model, segment_users
-from src.evaluate import build_evaluation_context
-from src.preprocessing import sha256_file
+from scripts.analyze_rq4 import (
+    METRICS, analyze, compare_training_seeds, exposure, graph_indegree, group_scores,
+    indegree_sha256, load_model, segment_users,
+)
+from src.evaluate import build_evaluation_context, main as evaluate
+from src.preprocessing import sha256_file, write_json, write_jsonl
 
 
-def test_load_model_pairs_by_user_and_rejects_replaced_rankings(tmp_path):
+@pytest.fixture
+def evaluation_runs(tmp_path):
     inputs = {"split": "test-sha", "train": "train-sha", "items": "items-sha", "manifest": "manifest-sha"}
     dirs = {42: str(tmp_path / "first"), 43: str(tmp_path / "second")}
-    for path, rows in zip(map(tmp_path.joinpath, dirs.values()), [[(1, 1.0), (2, 0.0)], [(2, 0.5), (1, 0.5)]],
+    for path, rows in zip(map(Path, dirs.values()), [[(1, 1.0), (2, 0.0)], [(2, 0.5), (1, 0.5)]],
                           strict=True):
         path.mkdir()
         ranking_path = path / "rankings.jsonl"
@@ -27,31 +33,91 @@ def test_load_model_pairs_by_user_and_rejects_replaced_rankings(tmp_path):
                        "rankings": {"sha256": sha256_file(ranking_path)}},
         }
         (path / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+    return dirs, inputs
 
+
+def test_load_model_pairs_by_user(evaluation_runs):
+    dirs, inputs = evaluation_runs
     aggregated, scores = load_model(dirs, [1, 2], inputs)
 
     assert scores == {1: 0.75, 2: 0.25}
     assert aggregated["metrics"]["ndcg@10"] == {"mean": 0.5, "sample_std": 0.0}
-    (tmp_path / "second" / "rankings.jsonl").write_text("replacement", encoding="utf-8")
+    assert aggregated["runs"]["42"]["metrics"]["ndcg@10"] == 0.5
+
+
+def test_load_model_rejects_replaced_rankings(evaluation_runs):
+    dirs, inputs = evaluation_runs
+    (Path(dirs[43]) / "rankings.jsonl").write_text("replacement", encoding="utf-8")
     with pytest.raises(ValueError, match="ranking không khớp"):
         load_model(dirs, [1, 2], inputs)
 
 
-def test_segments_use_train_features_and_keep_each_user_once():
+def test_load_model_rejects_changed_protocol_and_scores(evaluation_runs):
+    dirs, inputs = evaluation_runs
+    with pytest.raises(ValueError, match="Danh sách user"):
+        load_model(dirs, [1, 3], inputs)
+    with pytest.raises(ValueError, match="lệch protocol"):
+        load_model(dirs, [1, 2], {**inputs, "train": "other"})
+    (Path(dirs[43]) / "per_user.csv").write_text("user_id,ndcg@10\n1,0.1\n2,0.5\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="không khớp số tổng hợp"):
+        load_model(dirs, [1, 2], inputs)
+
+
+@pytest.fixture
+def segmentation_case():
     histories = [[1, 1], [1, 1, 1], [2, 3, 2, 3], [2, 3, 2, 3, 2]]
     train = [{"user_id": i, "item_ids": history} for i, history in enumerate(histories, 1)]
     catalog = [
         {"item_id": i, "metadata": {"categories": [[category]]}}
         for i, category in enumerate(("A", "B", "C"), 1)
     ]
-    context = build_evaluation_context(train, catalog)
+    return histories, build_evaluation_context(train, catalog)
 
+
+def test_segments_use_train_features_and_keep_each_user_once(segmentation_case):
+    histories, context = segmentation_case
     masks, profiles, method = segment_users(histories, context, n_clusters=2, seed=42)
 
     np.testing.assert_array_equal(np.sum(masks, axis=0), [1, 1, 1, 1])
     assert [profile["mean_history_length"] for profile in profiles] == [2.5, 4.5]
     assert [profile["mean_head_share"] for profile in profiles] == [1, 0]
     assert method["users_with_imputed_diversity"] == 0
+
+
+def test_segmentation_imputes_train_median_for_single_item_user(segmentation_case):
+    histories, context = segmentation_case
+    masks, _, method = segment_users([*histories, [1]], context, n_clusters=2, seed=42)
+    np.testing.assert_array_equal(np.sum(masks, axis=0), [1, 1, 1, 1, 1])
+    assert method["users_with_imputed_diversity"] == 1
+    assert method["imputed_diversity"] == pytest.approx(0.3)
+
+
+def test_segmentation_rejects_histories_without_measurable_diversity(segmentation_case):
+    _, context = segmentation_case
+    with pytest.raises(ValueError, match="ít nhất hai item"):
+        segment_users([[1], [2], [3]], context, n_clusters=2, seed=42)
+    with pytest.warns(ConvergenceWarning), pytest.raises(ValueError, match="đủ số phân khúc"):
+        segment_users([[1, 1], [1, 1]], context, n_clusters=2, seed=42)
+    with pytest.raises(ValueError, match="lịch sử train"):
+        segment_users([[]], context, n_clusters=1, seed=42)
+
+
+def test_group_scores_includes_misses_and_returns_null_for_empty_group():
+    scores = {"model": np.array([0.8, 0, 0.3])}
+    assert group_scores(np.array([True, True, False]), scores) == {"users": 2, "ndcg@10": {"model": 0.4}}
+    assert group_scores(np.zeros(3, dtype=bool), scores) == {"users": 0, "ndcg@10": {"model": None}}
+
+
+def test_welch_uses_one_observation_from_each_training_run():
+    def model(values):
+        metrics = ("ndcg@10", "recall@10", "coverage@10", "long_tail_ratio@10")
+        return {"runs": {str(i): {"metrics": dict.fromkeys(metrics, v)} for i, v in enumerate(values)}}
+
+    models = {"hybrid": model([0.13, 0.11, 0.16]), "opq": model([0.09, 0.1, 0.11])}
+    result = compare_training_seeds(models, "hybrid", "opq")
+    assert result["n_model"] == result["n_reference"] == 3
+    assert result["metrics"]["ndcg@10"]["mean_difference"] == pytest.approx(1 / 30)
+    assert result["metrics"]["ndcg@10"]["p_value"] == pytest.approx(0.135931458, abs=1e-8)
 
 
 def test_hub_exposure_retains_zero_count_items_and_excludes_self_edges():
@@ -63,4 +129,59 @@ def test_hub_exposure_retains_zero_count_items_and_excludes_self_edges():
     np.testing.assert_array_equal(counts, [2, 2, 0, 0])
     assert result["top10_slots"] == 4
     assert result["item_coverage"] == 2
+    assert result["two_most_exposed_hubs_slots"] == 4
+    assert result["hubs_above_uniform_expected_slots"] == 2
     assert result["spearman"] == pytest.approx(1)
+
+
+def test_analyze_uses_shared_scorer_and_accepts_reordered_neighbors(tmp_path):
+    processed, splits = tmp_path / "processed", tmp_path / "splits"
+    processed.mkdir()
+    splits.mkdir()
+    items = [{"item_id": item, "metadata": {"categories": [["Beauty", str(item)]]}} for item in range(1, 13)]
+    train = [
+        {"user_id": 1, "item_ids": [1, 1, 1]}, {"user_id": 2, "item_ids": [1, 2, 3]},
+        {"user_id": 3, "item_ids": [2, 3, 4, 5]},
+    ]
+    test = [{"user_id": row["user_id"], "target": row["user_id"], "seen_item_ids": list(set(row["item_ids"]))}
+            for row in train]
+    for name, rows in (("items.jsonl", items), ("train_sequences.jsonl", train), ("test.jsonl", test)):
+        write_jsonl(processed / name, rows)
+    write_json(splits / "manifest.json", {"artifacts": {
+        path.name: {"sha256": sha256_file(path), "size_bytes": path.stat().st_size} for path in processed.iterdir()
+    }})
+    models = {}
+    for name, shift in (("opq", 0), ("other", 1)):
+        output = tmp_path / name
+        output.mkdir()
+        rankings = output / "rankings.jsonl"
+        rows = [{"user_id": i, "ranked_items": list(range(i + shift, i + shift + 10))} for i in (1, 2)]
+        rows.append({"user_id": 3, "ranked_items": list(range(1, 11))})
+        write_jsonl(rankings, rows)
+        assert evaluate(["--rankings", str(rankings), "--model-name", name, "--split", "test", "--ks", "5", "10",
+                         "--processed-dir", str(processed), "--splits-dir", str(splits),
+                         "--output-dir", str(output)]) == 0
+        models[name] = {"label": name, "runs": {42: name}}
+
+    adjacency = np.stack((np.arange(1, 13), np.ones(12, dtype=int), 2 * np.ones(12, dtype=int)), axis=1)
+    degrees = graph_indegree(adjacency, 12)
+    path = tmp_path / "adjacency.npy"
+    np.save(path, adjacency[:, ::-1])
+    config = {
+        "models": models, "segments": {"n_clusters": 2, "seed": 42}, "reference_model": "opq",
+        "hub_exposure": {"adjacency": path.name, "indegree_sha256": indegree_sha256(degrees), "runs": {"opq": 42}},
+    }
+    report, actual, counts = analyze(config, processed, splits, artifacts_root=tmp_path)
+    np.testing.assert_array_equal(actual, degrees)
+    assert counts["opq"].sum() == 30
+    assert report["popularity_baseline"]["train_interaction_head_share"] == 0.8
+    cold = report["cold_start"]["groups"]
+    assert [group["users"] for group in cold] == [3, 0, 0, 0]
+    assert cold[0]["ndcg@10"]["opq"] == pytest.approx(5 / 6)
+    assert cold[0]["ndcg@10"]["other"] == pytest.approx(1 / 6)
+    assert sum(g["users"] for g in report["segmentation"]["groups"]) == 3
+    assert report["paired_t_test"]["comparisons"]["other"]["mean_difference"] == pytest.approx(-2 / 3)
+    adjacency[2, 1] = 4
+    np.save(path, adjacency)
+    with pytest.raises(ValueError, match="Vector bậc vào"):
+        analyze(config, processed, splits, artifacts_root=tmp_path)
