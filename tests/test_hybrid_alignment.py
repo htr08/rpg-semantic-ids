@@ -10,6 +10,7 @@ from src.rule_coverage import (
     compare_pair,
     coverage_summary,
     covered_users,
+    two_proportion_p,
     hit_users,
     wilson_interval,
 )
@@ -112,6 +113,14 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual((p["both"]["n"], p["both"]["of"]), (1, 1))
         self.assertEqual((p["lost"]["n"], p["lost"]["of"]), (1, 1))
         self.assertEqual((p["gained"]["n"], p["gained"]["of"]), (1, 1))
+
+    def test_two_proportion_p(self):
+        self.assertAlmostEqual(two_proportion_p(50, 100, 50, 100), 1.0)
+        self.assertLess(two_proportion_p(90, 100, 10, 100), 1e-10)
+        self.assertIsNone(two_proportion_p(0, 0, 1, 2))
+        self.assertIsNone(two_proportion_p(0, 10, 0, 10))
+        # tính tay: p1 = 0.6, p2 = 0.4, p gộp 0.5, se = sqrt(0.25 * 0.02) ≈ 0.0707, z ≈ 2.828, p ≈ 0.00468
+        self.assertAlmostEqual(two_proportion_p(60, 100, 40, 100), 0.004678, places=4)
 
     def test_hit_users_uses_top_k_only_and_validates(self):
         split = {1: {"target": 5}, 2: {"target": 9}}

@@ -89,13 +89,27 @@ def coverage_summary(hit, covered):
             "coverage_of_misses": coverage_miss, "coverage_all_users": coverage_all, "hits_vs_all_ratio": ratio}
 
 
+def two_proportion_p(n1, of1, n2, of2):
+    """p-value hai phía của kiểm định z hai tỉ lệ (phương sai gộp); None nếu một nhóm rỗng hoặc tỉ lệ gộp là 0 hoặc 1."""
+    if of1 <= 0 or of2 <= 0:
+        return None
+    pooled = (n1 + n2) / (of1 + of2)
+    se = math.sqrt(pooled * (1 - pooled) * (1 / of1 + 1 / of2))
+    if se == 0:
+        return None
+    return math.erfc(abs(n1 / of1 - n2 / of2) / se / math.sqrt(2))
+
+
 def compare_pair(hit_before, hit_after, covered):
     """Nhóm "đúng mới" (đúng sau, sai trước) và "mất" (đúng trước, sai sau): số user và tỉ lệ phủ."""
     hit_before, hit_after = np.asarray(hit_before, dtype=bool), np.asarray(hit_after, dtype=bool)
     covered = np.asarray(covered, dtype=bool)
     gained, lost, both = hit_after & ~hit_before, hit_before & ~hit_after, hit_before & hit_after
-    return {name: rate(int((mask & covered).sum()), int(mask.sum()))
-            for name, mask in (("gained", gained), ("lost", lost), ("both", both))}
+    groups = {name: rate(int((mask & covered).sum()), int(mask.sum()))
+              for name, mask in (("gained", gained), ("lost", lost), ("both", both))}
+    groups["gained_vs_lost_p"] = two_proportion_p(groups["gained"]["n"], groups["gained"]["of"],
+                                                  groups["lost"]["n"], groups["lost"]["of"])
+    return groups
 
 
 def run_rule_coverage(recommenders, split, rankings_by_run, pairs, k):
@@ -117,6 +131,10 @@ def _pct(value):
     return "—" if value is None else f"{100 * value:.1f}%"
 
 
+def _p_text(value):
+    return "—" if value is None else ("<0.001" if value < 0.001 else f"{value:.3f}")
+
+
 def _fmt_rate(entry):
     if entry["rate"] is None:
         return "—"
@@ -130,8 +148,9 @@ def format_markdown(result):
         "",
         f"Bộ chia {result['split']}, top-{result['k']}, giữ item đã xem. Luật khai phá bằng FP-Growth từ train. Một user "
         "được phủ khi có luật X ⇒ Y với X ⊆ item đã thấy và nhãn ∈ Y (định nghĩa đầy đủ ở docstring `src/rule_coverage.py`). "
-        "Khoảng trong ngoặc là khoảng tin cậy Wilson 95% của một tỉ lệ; các user dùng chung luật nên khoảng này chỉ mang "
-        "tính mô tả. Sinh bởi `python -m src.rule_coverage`.",
+        "Khoảng trong ngoặc là khoảng tin cậy Wilson 95% của một tỉ lệ; các user dùng chung luật nên khoảng này và p-value "
+        "(kiểm định z hai tỉ lệ, chưa hiệu chỉnh đa so sánh) chỉ mang tính mô tả. Cặp hai checkpoint cùng cấu hình khác seed "
+        "(ví dụ main_s42:main_s43) cho biết mức chênh lệch do đổi seed thuần túy. Sinh bởi `python -m src.rule_coverage`.",
         "",
     ]
     for name, level in result["rule_sets"].items():
@@ -151,10 +170,11 @@ def format_markdown(result):
                          f"| {_fmt_rate(s['coverage_of_misses'])} | {ratio} |")
         if level["pairs"]:
             lines += ["", "Cặp (trước → sau), tỉ lệ phủ theo nhóm user:", "",
-                      "| Cặp | Đúng mới | Mất | Đúng ở cả hai |", "|---|---|---|---|"]
+                      "| Cặp | Đúng mới | Mất | Đúng ở cả hai | p (đúng mới so với mất) |",
+                      "|---|---|---|---|---:|"]
             for pair, groups in level["pairs"].items():
                 lines.append(f"| {pair} | {_fmt_rate(groups['gained'])} | {_fmt_rate(groups['lost'])} "
-                             f"| {_fmt_rate(groups['both'])} |")
+                             f"| {_fmt_rate(groups['both'])} | {_p_text(groups['gained_vs_lost_p'])} |")
         lines.append("")
     return "\n".join(lines) + "\n"
 
