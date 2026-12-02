@@ -3,7 +3,7 @@
 # → chuẩn hóa L2 → PCA có whiten xuống 32 chiều. Nối [văn bản, hành vi] → FAISS IVF1,PQ32x8 (không xoay), tâm cụm học trên item
 # của phần train; mỗi vị trí mã ứng với 4 chiều liền nhau nên 24 mã đầu chỉ chứa văn bản, 8 mã cuối chỉ chứa hành vi.
 # Tạo ID: src/behavior_ids.py (lệnh đầy đủ ở README, mục "Nâng cấp chính"). Nạp vào code gốc qua adapter chế độ (b).
-# Cách ghép theo α rồi OPQ (`beh`, α = 0,25) đã thử ngày 26/11 và bỏ: xem reports/decisions.md và reports/behavior/.
+# Cách ghép theo α rồi OPQ (`beh`, α = 0,25) đã thử ngày 27/11 và bỏ (ngày theo giờ Việt Nam; created_at trong manifest là UTC): xem reports/decisions.md và reports/behavior/.
 base: rpg_main.yaml
 run_name: hyb
 semantic_id:
@@ -27,4 +27,11 @@ train:
 control:                          # thí nghiệm kiểm soát theo review: khối 8 mã hành vi xáo giữa các item
   run_name: hybshuf
   command: python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 --out semantic_ids_hybshuf.npy
+  seeds: [42, 43, 44]
+control_text_only:                # review lần 2: bỏ 8 mã hành vi, chỉ giữ 24 mã văn bản (= 24 mã đầu của PQ)
+  run_name: text24
+  command: python -m src.behavior_ids control --mode drop --ids semantic_ids_hyb.npy --behavior-codes 8 --out semantic_ids_text24.npy
+  ids_file: text24_OPQ24,IVF1,PQ24x8.sem_ids
+  ids_sha256: 50f0cda0bea227945a1fff48e5da3ff67fe8d8e7322e823fa163c79eb7bae9e3
+  n_codebook: 24                  # run_rpg.py --n_codebook=24 (code gốc lấy n_digit = n_codebook)
   seeds: [42, 43, 44]

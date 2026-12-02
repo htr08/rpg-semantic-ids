@@ -67,5 +67,31 @@
       }
     },
     "created_at": "2026-11-30 14:13"
+  },
+  "text24": {
+    "file": "text24_OPQ24,IVF1,PQ24x8.sem_ids",
+    "sha256": "50f0cda0bea227945a1fff48e5da3ff67fe8d8e7322e823fa163c79eb7bae9e3",
+    "n_codebook": 24,
+    "id_tag": "hybrid-v1-control-text-only-24",
+    "base": "hyb",
+    "base_sha256": "9995c4ea95444b3aa0404b434f6ec70529145c665197df3f7e5deb006c8f6ebe",
+    "collisions": 6,
+    "command": "python -m src.behavior_ids control --mode drop --ids semantic_ids_hyb.npy --behavior-codes 8 --out semantic_ids_text24.npy",
+    "proxy": {
+      "proxy_ndcg@10_source": 0.021655404863974798,
+      "proxy_ndcg@10_control": 0.01592239730555528,
+      "proxy_ndcg@10_pq_rq1": 0.016664019932681545,
+      "proxy_diff_control_vs_source": {
+        "diff": -0.005733007558419521,
+        "se": 0.0005257441031975622,
+        "z": -10.904558935709435
+      },
+      "proxy_diff_pq_rq1_vs_source": {
+        "diff": -0.004991384931293254,
+        "se": 0.00056750559497498,
+        "z": -8.795305236617645
+      }
+    },
+    "created_at": "2026-12-01 13:43"
   }
 }

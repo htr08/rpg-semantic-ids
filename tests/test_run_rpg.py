@@ -205,3 +205,20 @@ def test_main_checkpoint_mode_fills_best_epoch_from_source_run(tmp_path, fake_co
     assert out["run_id"] == "main_s42_salvage" and out["mode"] == "evaluate_only"
     assert out["source_run"] == "main_s42" and out["best_epoch"] == 7 and out["best_val_ndcg10"] == 0.05
     assert fake_code_goc.calls[-1]["cfg"]["steps"] == 0
+
+
+def test_main_adapter_mode_b_with_24_codes(tmp_path, fake_code_goc):
+    # control 24 mã văn bản: file adapter mang chuỗi OPQ24,IVF1,PQ24x8, config truyền n_codebook = 24
+    proc = make_cache(tmp_path)
+    A.write_semantic_ids(np.zeros((3, 24), dtype=int), proc, "text24", n_codebook=24)
+    assert A.sem_ids_path(proc, "text24", 24).name == "text24_OPQ24,IVF1,PQ24x8.sem_ids"
+    with pytest.raises(FileNotFoundError):                              # m mặc định 32: không thấy file
+        run(tmp_path, "--sent_emb_model", "x/text24")
+    out = run(tmp_path, "--sent_emb_model", "x/text24", "--n_codebook", "24")
+    assert out["run_id"] == "text24_s42" and fake_code_goc.calls[0]["cfg"]["n_codebook"] == 24
+
+
+def test_main_rejects_non_default_codebook_without_adapter(tmp_path, fake_code_goc):
+    with pytest.raises(ValueError, match="adapter"):
+        run(tmp_path, "--n_codebook", "24")
+    assert fake_code_goc.calls == []

@@ -36,6 +36,8 @@ Dòng lệnh (bộ ID ``hyb`` dùng để train; ``svd`` = embedding SVD trên P
     # -> <thư mục>/trial_ids/svd_b8.npy là bộ ID hyb
     python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 \\
         --out semantic_ids_hybshuf.npy --processed-dir <cache>/processed --reference pq_rq1=semantic_ids_pq.npy
+    python -m src.behavior_ids control --mode drop --ids semantic_ids_hyb.npy --behavior-codes 8 \\
+        --out semantic_ids_text24.npy --processed-dir <cache>/processed --reference pq_rq1=semantic_ids_pq.npy
 """
 from __future__ import annotations
 
@@ -426,15 +428,23 @@ def _parse_named(specs: Sequence[str]) -> dict:
 def run_control(args) -> int:
     """Tạo ID kiểm soát (khối hành vi xáo giữa các item) và so sánh với ID gốc (và các ID đối chiếu) trên proxy."""
     ids = np.load(args.ids)
-    shuffled = shuffle_block(ids, args.behavior_codes, seed=args.seed)
+    start = ids.shape[1] - args.behavior_codes
+    if args.mode == "shuffle":
+        shuffled = shuffle_block(ids, args.behavior_codes, seed=args.seed)
+    else:                                   # drop: chỉ giữ các mã văn bản, ID ngắn hơn (cần --n_codebook khi train)
+        if not 0 < args.behavior_codes < ids.shape[1]:
+            raise SystemExit(f"--behavior-codes phải trong 1..{ids.shape[1] - 1}")
+        shuffled = ids[:, :start].copy()
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     np.save(out, shuffled.astype(np.int16))
-    start = ids.shape[1] - args.behavior_codes
-    report = {"source": str(args.ids), "out": str(out), "behavior_codes": args.behavior_codes, "seed": args.seed,
+    report = {"source": str(args.ids), "out": str(out), "mode": args.mode, "behavior_codes": args.behavior_codes,
+              "n_codebook_out": int(shuffled.shape[1]),
               "text_codes_unchanged": bool(np.array_equal(ids[:, :start], shuffled[:, :start])),
-              "rows_with_block_moved": int((ids[:, start:] != shuffled[:, start:]).any(1).sum()),
               "collisions_source": _collisions(ids), "collisions_control": _collisions(shuffled)}
+    if args.mode == "shuffle":
+        report["seed"] = args.seed
+        report["rows_with_block_moved"] = int((ids[:, start:] != shuffled[:, start:]).any(1).sum())
     if args.processed_dir:
         seqs, n_items = train_sequences(args.processed_dir)
         pop = train_popularity(seqs, n_items)
@@ -481,8 +491,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--proxy-users", type=int, default=N_PROXY_USERS)
     p.add_argument("--seed", type=int, default=0,
                    help=f"seed lấy mẫu user, cặp ngẫu nhiên và đánh giá; PCA luôn dùng seed {T.SEED} như code gốc")
-    c = sub.add_parser("control", help="thí nghiệm kiểm soát: xáo khối mã hành vi giữa các item, giữ mã văn bản")
+    c = sub.add_parser("control", help="thí nghiệm kiểm soát: xáo khối mã hành vi giữa các item (shuffle) hoặc "
+                                       "bỏ hẳn khối đó (drop), giữ mã văn bản")
     c.add_argument("--ids", required=True, help="ID lai (N, 32) .npy, khối hành vi ở các vị trí cuối")
+    c.add_argument("--mode", choices=["shuffle", "drop"], default="shuffle",
+                   help="shuffle: hybshuf, vẫn 32 mã; drop: text24, chỉ 24 mã văn bản (train với --n_codebook 24)")
     c.add_argument("--behavior-codes", type=int, default=8, help="số vị trí mã cuối thuộc khối hành vi")
     c.add_argument("--seed", type=int, default=42, help="seed của hoán vị hàng")
     c.add_argument("--out", required=True, help="file .npy ghi ID kiểm soát")

@@ -1,8 +1,10 @@
-"""Unit test cho src/behavior_ids.py. CI không có faiss: phần OPQ thật tự bỏ qua; các test khác dùng quantizer giả."""
+"""Unit test cho src/behavior_ids.py. Test cần faiss thật tự bỏ qua khi không có faiss (job CI chính); job `test-faiss`
+chạy đủ. Các test khác dùng quantizer giả."""
 import io
 import json
 import math
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -415,8 +417,23 @@ def test_compare_runs_mean_welch_and_per_seed():
 
 def test_cli_compare_on_repo_runs_table(tmp_path, capsys):
     out = tmp_path / "cmp.csv"
-    assert B.main(["compare", "--runs-csv", "reports/rq1/rq1_runs.csv", "--variant", "hyb", "--baseline", "pq", "opq",
+    runs_csv = Path(__file__).resolve().parents[1] / "reports" / "rq1" / "rq1_runs.csv"
+    assert B.main(["compare", "--runs-csv", str(runs_csv), "--variant", "hyb", "--baseline", "pq", "opq",
                    "--out", str(out)]) == 0
     rows = list(__import__("csv").DictReader(open(out, encoding="utf-8")))
     assert [(r["baseline"], r["metric"]) for r in rows][:2] == [("pq", "test_ndcg10"), ("pq", "test_recall10")]
     assert "tham khảo" in capsys.readouterr().out
+
+
+def test_cli_control_drop_keeps_only_text_codes(tmp_path):
+    proc, text, cooc, labels, ref = pair_setup(tmp_path)
+    hyb = np.hstack([ref[:, :2], fake_pq(B.split_features(text, cooc, 2, n_codebook=4, pca_dim=8), None)[:, 2:]])
+    np.save(tmp_path / "hyb.npy", hyb)
+    assert B.main(["control", "--mode", "drop", "--ids", str(tmp_path / "hyb.npy"), "--behavior-codes", "2",
+                   "--out", str(tmp_path / "text.npy"), "--processed-dir", str(proc), "--proxy-users", "40",
+                   "--report", str(tmp_path / "drop.json")]) == 0
+    out = np.load(tmp_path / "text.npy")
+    np.testing.assert_array_equal(out, hyb[:, :2])
+    rep = json.loads((tmp_path / "drop.json").read_text(encoding="utf-8"))
+    assert rep["mode"] == "drop" and rep["n_codebook_out"] == 2 and "seed" not in rep
+    assert rep["proxy_ndcg@10_source"] > rep["proxy_ndcg@10_control"]      # bỏ khối hành vi: mất tín hiệu cặp

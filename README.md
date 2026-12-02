@@ -119,11 +119,16 @@ python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8
     --out semantic_ids_hybshuf.npy --processed-dir $P --reference pq_rq1=semantic_ids_pq.npy
 python -m adapters.load_ids ids --processed-dir $P --npy semantic_ids_hybshuf.npy --name hybshuf
 python scripts/run_rpg.py --sent_emb_model=x/hybshuf --seed=42                                      # run_id hybshuf_s42
+#    Control thứ hai: bỏ hẳn 8 mã hành vi, chỉ giữ 24 mã văn bản (= 24 mã đầu của PQ), train với 24 vị trí mã
+python -m src.behavior_ids control --mode drop --ids semantic_ids_hyb.npy --behavior-codes 8 \
+    --out semantic_ids_text24.npy --processed-dir $P --reference pq_rq1=semantic_ids_pq.npy
+python -m adapters.load_ids ids --processed-dir $P --npy semantic_ids_text24.npy --name text24 --n-codebook 24  # -> text24_OPQ24,IVF1,PQ24x8.sem_ids
+python scripts/run_rpg.py --sent_emb_model=x/text24 --n_codebook=24 --seed=42                     # run_id text24_s42
 # 4. So các biến thể trên bảng run (Welch trên 3 seed chỉ để tham khảo)
-python -m src.behavior_ids compare --variant hyb --baseline pq opq --out reports/behavior/hyb_vs_baselines.csv
+python -m src.behavior_ids compare --variant hyb --baseline pq opq hybshuf text24 --out reports/behavior/hyb_vs_baselines.csv
 ```
 
-Trên Colab, các bước này nằm trong notebook v9.5 (thử nhanh, chốt `hyb`), v9.2 (train) và v9.6 (kiểm soát `hybshuf`).
+Trên Colab, các bước này nằm trong notebook v9.5 (thử nhanh, chốt `hyb`), v9.2 (train), v9.6 (kiểm soát `hybshuf`) và v9.7 (kiểm soát `text24`).
 
 ## Tải dữ liệu Beauty 2014 (phần B)
 
