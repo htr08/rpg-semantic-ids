@@ -1,0 +1,18 @@
+{
+  "item2vec": {
+    "zero_rows": 33,
+    "items_outside_train": 33,
+    "zero_rows_match_outside_train": true,
+    "cos_consecutive_pairs": 0.39187611511147075,
+    "cos_random_pairs": 0.1870465605629444,
+    "passed": true
+  },
+  "svd": {
+    "zero_rows": 33,
+    "items_outside_train": 33,
+    "zero_rows_match_outside_train": true,
+    "cos_consecutive_pairs": 0.34515142876195753,
+    "cos_random_pairs": 0.03086706200041787,
+    "passed": true
+  }
+}

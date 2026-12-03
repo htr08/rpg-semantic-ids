@@ -1,0 +1,17 @@
+{
+  "run_id": "text24_s43",
+  "seed": 43,
+  "gpu_hours": 1.1,
+  "best_epoch": 66,
+  "best_val_ndcg10": 0.058116134256124496,
+  "test": {
+    "ndcg@5": 0.035271331667900085,
+    "ndcg@10": 0.042456068098545074,
+    "recall@5": 0.05084291100502014,
+    "recall@10": 0.07324598729610443,
+    "n_visited_items": 6193.7333984375
+  },
+  "sent_emb_model": "x/text24",
+  "checkpoint": "/content/drive/MyDrive/rpg/ckpt/text24_s43/text24_s43-run_rpg.py-Dec-01-2026_14-02-d1cc3c.pth",
+  "finished_at": "2026-12-01 15:08"
+}

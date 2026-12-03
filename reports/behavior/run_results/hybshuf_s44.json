@@ -1,0 +1,17 @@
+{
+  "run_id": "hybshuf_s44",
+  "seed": 44,
+  "gpu_hours": 1.28,
+  "best_epoch": 66,
+  "best_val_ndcg10": 0.05809720978140831,
+  "test": {
+    "ndcg@5": 0.03634341433644295,
+    "ndcg@10": 0.043314699083566666,
+    "recall@5": 0.05173724517226219,
+    "recall@10": 0.07333541661500931,
+    "n_visited_items": 6191.841796875
+  },
+  "sent_emb_model": "x/hybshuf",
+  "checkpoint": "/content/drive/MyDrive/rpg/ckpt/hybshuf_s44/hybshuf_s44-run_rpg.py-Nov-30-2026_18-13-803a39.pth",
+  "finished_at": "2026-11-30 19:29"
+}

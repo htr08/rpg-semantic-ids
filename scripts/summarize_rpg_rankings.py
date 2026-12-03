@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 from statistics import mean, stdev
 
@@ -13,6 +14,9 @@ RUNS = {model: [f"{prefix}_s{seed}" for seed in (42, 43, 44)]
         for model, prefix in (("opq", "main"), ("hybrid", "hyb"))}
 METRICS = ("recall@5", "recall@10", "ndcg@5", "ndcg@10")
 RUNTIME_FIELDS = ("device", "gpu", "torch_version", "eval_batch_size")
+# Sáu lượt export chính chạy trước khi run_rpg ghi hai khóa này. Với các lượt đó,
+# split test được đối chiếu qua ``metrics.json`` của bộ chấm chung (xem report_run).
+PROVENANCE_FIELDS = ("test_split_file_sha256", "inference_seed")
 UPSTREAM_COMMIT = "7dcf95ce9e08601810efdd1c850ed6dada5f97c2"
 
 
@@ -20,28 +24,50 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def file_name(path):
+    """Tên file của đường dẫn ghi trên Windows hoặc POSIX (JSON có thể tạo ở máy khác)."""
+    return re.split(r"[\\/]", str(path))[-1]
+
+
+def rng_rankings_path(root, run_id):
+    """Ranking của lượt thử RNG nằm dưới ``--root`` theo cùng cấu trúc ``<run>/test/`` với lượt chính."""
+    return root / run_id / "test" / "rankings.jsonl"
+
+
 def metrics(source):
     return {key: source[key] for key in METRICS}
 
 
-def read_verified_export(result, ranking_path, split, split_digest):
+def read_verified_export(result, ranking_path, split, split_digest, *, allow_legacy=False):
+    """Kiểm tra metadata của một lượt export; trả về ``(meta, rankings, legacy)``.
+
+    Thiếu khóa nguồn gốc luôn báo lỗi, trừ khi ``allow_legacy`` và thiếu cả hai khóa
+    (schema cũ). Khi đó người gọi phải tự đối chiếu split bằng nguồn khác.
+    """
     meta = result["ranking_export"]
+    present = [key for key in PROVENANCE_FIELDS if key in meta]
+    legacy = allow_legacy and not present
+    if not legacy and len(present) != len(PROVENANCE_FIELDS):
+        missing = sorted(set(PROVENANCE_FIELDS) - set(present))
+        raise ValueError(f"{ranking_path}: metadata thiếu {', '.join(missing)}")
     if (meta["split"] != "test" or meta["top_k"] != 10
-            or meta.get("test_split_file_sha256", split_digest) != split_digest
-            or meta.get("inference_seed", result["seed"]) != result["seed"]
+            or (not legacy and meta["test_split_file_sha256"] != split_digest)
+            or (not legacy and meta["inference_seed"] != result["seed"])
             or meta["sha256"] != sha256_file(ranking_path)):
         raise ValueError(f"{ranking_path}: metadata của lượt xuất không khớp")
     rankings = load_rankings(ranking_path)
     if rankings.keys() != split.keys() or len(rankings) != meta["users"]:
         raise ValueError(f"{ranking_path}: tập user không khớp split test")
-    return meta, rankings
+    return meta, rankings, legacy
 
 
 def report_run(root, run, model, split, split_digest):
     results = root / "results"
     folder = root / run / "test"
     export = read_json(results / f"{run}_rankings.json")
-    meta, rankings = read_verified_export(export, folder / "rankings.jsonl", split, split_digest)
+    meta, rankings, legacy = read_verified_export(
+        export, folder / "rankings.jsonl", split, split_digest, allow_legacy=True,
+    )
     scored = read_json(folder / "metrics.json")
     if (scored["split"] != "test" or scored["protocol"]["exclude_seen"]
             or scored["inputs"]["split"]["sha256"] != split_digest
@@ -49,8 +75,8 @@ def report_run(root, run, model, split, split_digest):
             or scored["inputs"]["rankings"]["sha256"] != meta["sha256"]):
         raise ValueError(f"{run}: bộ chấm chung dùng split, ranking hoặc protocol khác")
     original = read_json(results / f"{run}.json")
-    checkpoint = Path(export["checkpoint"]).name
-    if export["source_run"] != run or Path(original["checkpoint"]).name != checkpoint:
+    checkpoint = file_name(export["checkpoint"])
+    if export["source_run"] != run or file_name(original["checkpoint"]) != checkpoint:
         raise ValueError(f"{run}: checkpoint không khớp lượt gốc")
     common = metrics(scored["metrics"])
     if any(not math.isclose(value, export["test"][key], rel_tol=0, abs_tol=1e-6)
@@ -58,6 +84,7 @@ def report_run(root, run, model, split, split_digest):
         raise ValueError(f"{run}: metric của bộ chấm chung lệch RPG")
     report = {
         "run": run, "seed": original["seed"], "inference_seed": export["seed"],
+        "export_metadata": "legacy" if legacy else "current",
         "model": model, "checkpoint": checkpoint, "checkpoint_sha256": meta["checkpoint_sha256"],
         "semantic_ids_sha256": meta["semantic_ids_sha256"], "rankings_sha256": meta["sha256"],
         "reference_test": metrics(original["test"]), "common_evaluation": common,
@@ -69,7 +96,7 @@ def report_run(root, run, model, split, split_digest):
     rescore_path = results / f"{run}_salvage.json"
     if rescore_path.exists():
         rescore = read_json(rescore_path)
-        if Path(rescore["checkpoint"]).name != checkpoint:
+        if file_name(rescore["checkpoint"]) != checkpoint:
             raise ValueError(f"{run}: checkpoint của lượt chấm lại khác lượt gốc")
         report["reference_checkpoint_rescore"] = {
             "rescore_seed": rescore["seed"], "ndcg@10": rescore["test"]["ndcg@10"],
@@ -88,7 +115,8 @@ def rng_report(root, result_paths, baseline, split, split_digest):
     same_fields = (*RUNTIME_FIELDS, "checkpoint_sha256", "semantic_ids_sha256", "split_manifest_sha256")
     for path in result_paths:
         export = read_json(path)
-        meta, rankings = read_verified_export(export, Path(export["ranking_export"]["path"]), split, split_digest)
+        ranking_path = rng_rankings_path(root, export["run_id"])
+        meta, rankings, _ = read_verified_export(export, ranking_path, split, split_digest)
         if export["source_run"] != "hyb_s42" or any(meta[key] != baseline_meta[key] for key in same_fields):
             raise ValueError(f"{path}: thí nghiệm RNG cần cùng checkpoint, semantic ID, split và môi trường")
         common = metrics(evaluate(rankings, split, ks=(5, 10), exclude_seen=False))

@@ -1,0 +1,17 @@
+{
+  "run_id": "beh_s42",
+  "seed": 42,
+  "gpu_hours": 1.4,
+  "best_epoch": 75,
+  "best_val_ndcg10": 0.05413322523236275,
+  "test": {
+    "ndcg@5": 0.032997168600559235,
+    "ndcg@10": 0.040011025965213776,
+    "recall@5": 0.04815990850329399,
+    "recall@10": 0.06989223510026932,
+    "n_visited_items": 5996.69140625
+  },
+  "sent_emb_model": "x/beh",
+  "checkpoint": "/content/drive/MyDrive/rpg/ckpt/beh_s42/beh_s42-run_rpg.py-Nov-26-2026_18-28-60806b.pth",
+  "finished_at": "2026-11-26 19:53"
+}

@@ -65,7 +65,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                    help="mặc định main_s<seed>, <tên>_s<seed>, <run gốc>_salvage hoặc <run gốc>_rankings_s<seed>")
     p.add_argument("--cache_name", default="cache", help="thư mục cache bên trong --root")
     p.add_argument("--sent_emb_model", default=DEFAULT_SENT_EMB_MODEL,
-                   help="adapter: 'x/<tên>' để code gốc đọc file <tên>.sent_emb hoặc <tên>_OPQ32,IVF1,PQ32x8.sem_ids")
+                   help="adapter: 'x/<tên>' để code gốc đọc file <tên>.sent_emb hoặc <tên>_OPQ<m>,IVF1,PQ<m>x8.sem_ids")
+    p.add_argument("--n_codebook", type=int, default=32,
+                   help="số vị trí mã m của semantic ID (mặc định 32 như cấu hình Beauty của code gốc); "
+                        "đổi chỉ khi nạp ID qua adapter với cùng m, ví dụ control 24 mã văn bản")
     p.add_argument("--sent_emb_dim", type=int, default=None,
                    help="số chiều embedding; mặc định 768, hoặc lấy từ <tên>.adapter.json ở chế độ (a)")
     p.add_argument("--checkpoint", default=None, help="chỉ chấm test từ checkpoint có sẵn, không train")
@@ -104,7 +107,7 @@ def build_config(args: argparse.Namespace) -> dict:
     cfg = {
         # cấu hình Beauty theo README của code gốc (khớp configs/rpg_main.yaml)
         "category": "Beauty", "lr": 0.01, "temperature": 0.03,
-        "n_codebook": 32, "codebook_size": 256,
+        "n_codebook": args.n_codebook, "codebook_size": 256,
         "num_beams": 20, "n_edges": 200, "propagation_steps": 3,
         # encoder mở thay cho OpenAI (dòng comment trong genrec/models/RPG/config.yaml)
         "sent_emb_model": args.sent_emb_model,
@@ -140,12 +143,15 @@ def check_adapter(args: argparse.Namespace) -> dict | None:
     """
     name = adapter_name(args)
     if name is None:
+        if args.n_codebook != 32:
+            raise ValueError("--n_codebook khác 32 chỉ dùng khi nạp semantic ID qua adapter (--sent_emb_model x/<tên>)")
         return None
     if str(PROJECT_ROOT) not in sys.path:
         sys.path.insert(0, str(PROJECT_ROOT))
     from adapters.load_ids import processed_dir, resolve_run
 
-    info = resolve_run(processed_dir(Path(args.root) / args.cache_name), name, args.sent_emb_dim)
+    info = resolve_run(processed_dir(Path(args.root) / args.cache_name), name, args.sent_emb_dim,
+                       n_codebook=args.n_codebook)
     if info["mode"] == "embeddings":
         args.sent_emb_dim = info["sent_emb_dim"]
     return info
