@@ -17,7 +17,7 @@ Hai đồ thị rút cạnh dùng nguyên hàm lan truyền của RPG, với cù
 
 ## Đối chiếu trước khi so sánh
 
-Lượt đồ thị gốc lặp lại đúng thứ tự top-10 của cả 22.363 user trong PR 2. File ranking khớp SHA-256, Recall và NDCG của hai lượt giống nhau. So với adjacency CPU ở PR 1, adjacency GPU có cùng tập láng giềng ở 12.089/12.101 hàng. Có 1.010 hàng khác thứ tự và 12 hàng khác tập láng giềng. Thí nghiệm rút cạnh từ chính adjacency GPU đã dùng để chấm đối chứng. [Số liệu và checksum](rpg_graph_ablation.json)
+Lượt đồ thị gốc lặp lại đúng thứ tự top-10 của cả 22.363 user trong lượt xuất ranking ở PR #21. File ranking khớp SHA-256, Recall và NDCG của hai lượt giống nhau. So với adjacency CPU ở PR #18, adjacency GPU có cùng tập láng giềng ở 12.089/12.101 hàng. Có 1.010 hàng khác thứ tự và 12 hàng khác tập láng giềng. Thí nghiệm rút cạnh từ chính adjacency GPU đã dùng để chấm đối chứng. [Số liệu và checksum](rpg_graph_ablation.json)
 
 ## Kết quả gợi ý
 
@@ -41,9 +41,11 @@ Paired t-test hai phía dùng NDCG@10 theo user, với p-value chưa hiệu ch�
 
 Mutual kNN và giới hạn bậc vào đều thu hẹp phân bố bậc, nhưng 20 hub gốc vẫn xuất hiện với tỉ lệ tương đương trong top-10. Giới hạn bậc vào làm tương quan toàn catalog giảm từ 0,188 xuống 0,138. Trên seed 42, cắt cạnh vì vậy làm giảm hubness theo cấu trúc, còn mức xuất hiện của các hub gốc thay đổi rất ít.
 
+Mọi kết quả trên dùng một checkpoint (`main_s42`) và một trạng thái RNG giải mã; chưa chạy cho seed 43, 44 hay checkpoint Hybrid. Chênh lệch NDCG@10 của hai cách rút cạnh (dưới 0,00006) nhỏ hơn độ lệch chuẩn do seed giải mã đo trên checkpoint Hybrid ở PR #21 (khoảng 0,00007), nên chỉ kết luận được là không thấy thay đổi.
+
 ## Tái lập
 
-Chuẩn bị cache RPG và thư mục dữ liệu chung theo hướng dẫn xuất ranking. Lệnh chạy cả bốn cấu hình và ghi `rankings.jsonl`, `visited.json` cùng `summary.json` ở thư mục của mỗi lượt. File `summary.json` cấp trên tổng hợp các lượt và ghi checksum đầu vào. Hai tham số đối chiếu lấy ranking của PR 2 và adjacency CPU của PR 1. [Hướng dẫn chuẩn bị cache RPG](../docs/evaluation.md#xuất-ranking-test-từ-checkpoint-rpg)
+Chuẩn bị cache RPG và thư mục dữ liệu chung theo hướng dẫn xuất ranking. Lệnh chạy cả bốn cấu hình và ghi `rankings.jsonl`, `visited.json` cùng `summary.json` ở thư mục của mỗi lượt. File `summary.json` cấp trên tổng hợp các lượt và ghi checksum đầu vào. Hai tham số đối chiếu lấy ranking của PR #21 và adjacency CPU của PR #18. [Hướng dẫn chuẩn bị cache RPG](../docs/evaluation.md#xuất-ranking-test-từ-checkpoint-rpg)
 
 ```bash
 python -m scripts.run_graph_ablation \
