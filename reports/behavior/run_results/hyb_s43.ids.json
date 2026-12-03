@@ -1,0 +1,9 @@
+{
+  "run_id": "hyb_s43",
+  "variant": "hyb",
+  "file": "hyb_OPQ32,IVF1,PQ32x8.sem_ids",
+  "sha256": "9995c4ea95444b3aa0404b434f6ec70529145c665197df3f7e5deb006c8f6ebe",
+  "who": "A",
+  "gpu": "Tesla T4, 15360 MiB",
+  "finished_at": "2026-11-27 04:32"
+}

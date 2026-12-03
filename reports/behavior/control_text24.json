@@ -1,0 +1,23 @@
+{
+  "source": "/content/drive/MyDrive/rpg/share/semantic_ids_hyb.npy",
+  "out": "/content/drive/MyDrive/rpg/share/semantic_ids_text24.npy",
+  "mode": "drop",
+  "behavior_codes": 8,
+  "n_codebook_out": 24,
+  "text_codes_unchanged": true,
+  "collisions_source": 0,
+  "collisions_control": 6,
+  "proxy_ndcg@10_source": 0.021655404863974798,
+  "proxy_ndcg@10_control": 0.01592239730555528,
+  "proxy_ndcg@10_pq_rq1": 0.016664019932681545,
+  "proxy_diff_control_vs_source": {
+    "diff": -0.005733007558419521,
+    "se": 0.0005257441031975622,
+    "z": -10.904558935709435
+  },
+  "proxy_diff_pq_rq1_vs_source": {
+    "diff": -0.004991384931293254,
+    "se": 0.00056750559497498,
+    "z": -8.795305236617645
+  }
+}

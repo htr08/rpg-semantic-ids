@@ -1,10 +1,37 @@
-# Nâng cấp chính (RQ2): semantic ID có tín hiệu hành vi.
-# Embedding văn bản ghép với embedding đồng xuất hiện (item2vec hoặc SVD, chỉ dùng phần train) theo trọng số alpha, rồi chạy OPQ.
+# Nâng cấp chính (RQ2): semantic ID lai `hyb` = 24 mã văn bản + 8 mã hành vi (cấu hình svd_b8, chốt ở Cổng 3 ngày 27/11).
+# Văn bản: sentence-t5-base → PCA có whiten xuống 96 chiều. Hành vi: embedding SVD trên PPMI đồng xuất hiện của C (chỉ phần train)
+# → chuẩn hóa L2 → PCA có whiten xuống 32 chiều. Nối [văn bản, hành vi] → FAISS IVF1,PQ32x8 (không xoay), tâm cụm học trên item
+# của phần train; mỗi vị trí mã ứng với 4 chiều liền nhau nên 24 mã đầu chỉ chứa văn bản, 8 mã cuối chỉ chứa hành vi.
+# Tạo ID: src/behavior_ids.py (lệnh đầy đủ ở README, mục "Nâng cấp chính"). Nạp vào code gốc qua adapter chế độ (b).
+# Cách ghép theo α rồi OPQ (`beh`, α = 0,25) đã thử ngày 27/11 và bỏ (ngày theo giờ Việt Nam; created_at trong manifest là UTC): xem reports/decisions.md và reports/behavior/.
 base: rpg_main.yaml
-run_name: rpg_behavior
+run_name: hyb
 semantic_id:
-  method: behavior
-  cooccurrence_embedding: svd   # svd | item2vec
-  alpha: 0.25                   # thử {0.25, 0.5}; chọn giá trị từ bước thử nhanh (Tuần 3)
+  method: behavior_split          # src.behavior_ids trial --mode split
+  quantizer: pq                   # IVF1,PQ32x8, mặc định FAISS (niter 25, seed 1234); không dùng OPQ vì phép xoay trộn hai loại mã
+  n_codebook: 32
+  codebook_size: 256
+  pca_dim: 128
+  pca_seed: 42
+  behavior_codes: 8               # 32 − 8 = 24 mã văn bản
+  text_embedding: sentence-t5-base
+  cooccurrence_embedding: svd     # item_emb_cooc_svd.npy
+  cooccurrence_sha256: f2043e9fe7dbc5abe354fc1ed5d4c587a3228172d8681d96eebf42a0489f2919
+  cooccurrence_source: dm/group-rules-cooc-emb @ 0f3d99e (src/cooccurrence.py, PR của C phải vào main trước)
+  ids_file: hyb_OPQ32,IVF1,PQ32x8.sem_ids   # tên do code gốc quy định, nội dung là PQ
+  ids_sha256: 9995c4ea95444b3aa0404b434f6ec70529145c665197df3f7e5deb006c8f6ebe
+  selection: proxy NDCG@10 trên validation so với PQ của RQ1 (reports/behavior/behavior_trial_split.csv)
 train:
-  seeds: [42, 43, 44]           # giảm còn 2 seed nếu vượt 80% ngân sách GPU
+  seeds: [42, 43, 44]             # một bộ ID dùng chung cho cả 3 seed
+  sent_emb_model: x/hyb
+control:                          # thí nghiệm kiểm soát theo review: khối 8 mã hành vi xáo giữa các item
+  run_name: hybshuf
+  command: python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 --out semantic_ids_hybshuf.npy
+  seeds: [42, 43, 44]
+control_text_only:                # review lần 2: bỏ 8 mã hành vi, chỉ giữ 24 mã văn bản (= 24 mã đầu của PQ)
+  run_name: text24
+  command: python -m src.behavior_ids control --mode drop --ids semantic_ids_hyb.npy --behavior-codes 8 --out semantic_ids_text24.npy
+  ids_file: text24_OPQ24,IVF1,PQ24x8.sem_ids
+  ids_sha256: 50f0cda0bea227945a1fff48e5da3ff67fe8d8e7322e823fa163c79eb7bae9e3
+  n_codebook: 24                  # run_rpg.py --n_codebook=24 (code gốc lấy n_digit = n_codebook)
+  seeds: [42, 43, 44]
