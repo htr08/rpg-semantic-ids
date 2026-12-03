@@ -91,6 +91,45 @@ Xóa output notebook trước khi commit:
 nbstripout --install
 ```
 
+## Tạo semantic ID và nâng cấp chính (phần A)
+
+Mọi lệnh chạy từ thư mục gốc repo; `P` là thư mục `processed` của code gốc (xem mục trên). `scripts/build_semantic_ids.py` chuyển tiếp tới hai module dưới đây.
+
+RQ1 (`src/tokenizer.py`, kết quả ở `reports/rq1/`):
+
+```bash
+python -m src.tokenizer pq --processed-dir $P --out semantic_ids_pq.npy              # IVF1,PQ32x8 trên PCA 128 có whiten
+python -m src.tokenizer rq --processed-dir $P --backend faiss --out semantic_ids_rq.npy
+python -m src.tokenizer random --processed-dir $P --out semantic_ids_random.npy     # xáo từng cột mã OPQ giữa các item
+python -m src.rq1_analysis all --help                                                # phân tích theo tầng, va chạm, hình 2D
+```
+
+Nâng cấp chính, ID lai `hyb` = 24 mã văn bản + 8 mã hành vi (`src/behavior_ids.py`, `configs/variants_behavior.yaml`, kết quả ở `reports/behavior/`). Cần embedding đồng xuất hiện của C (`item_emb_cooc_svd.npy`, `item_emb_cooc_item2vec.npy`, nhánh `dm/group-rules-cooc-emb` @ `0f3d99e`; sha256 ghi trong `reports/behavior/ID_MANIFEST.json`):
+
+```bash
+# 1. Thử nhanh trên validation, chưa train: so b ∈ {8, 16} mã hành vi với PQ của RQ1 (proxy NDCG@10 ghép cặp theo user)
+python -m src.behavior_ids trial --mode split --processed-dir $P --items items.jsonl \
+    --cooc item2vec=item_emb_cooc_item2vec.npy svd=item_emb_cooc_svd.npy --behavior-codes 8 16 \
+    --reference pq_rq1=semantic_ids_pq.npy --proxy-users 30000 --min-z 2 --out-dir out/behavior
+# 2. Bộ ID được chọn là out/behavior/trial_ids/svd_b8.npy; ghi cho code gốc rồi train 3 seed
+python -m adapters.load_ids ids --processed-dir $P --npy out/behavior/trial_ids/svd_b8.npy --name hyb   # -> hyb_OPQ32,IVF1,PQ32x8.sem_ids
+python scripts/run_rpg.py --sent_emb_model=x/hyb --seed=42                                          # run_id hyb_s42 (tương tự 43, 44)
+# 3. Thí nghiệm kiểm soát: xáo khối 8 mã hành vi giữa các item, giữ 24 mã văn bản
+python -m src.behavior_ids control --ids semantic_ids_hyb.npy --behavior-codes 8 --seed 42 \
+    --out semantic_ids_hybshuf.npy --processed-dir $P --reference pq_rq1=semantic_ids_pq.npy
+python -m adapters.load_ids ids --processed-dir $P --npy semantic_ids_hybshuf.npy --name hybshuf
+python scripts/run_rpg.py --sent_emb_model=x/hybshuf --seed=42                                      # run_id hybshuf_s42
+#    Control thứ hai: bỏ hẳn 8 mã hành vi, chỉ giữ 24 mã văn bản (= 24 mã đầu của PQ), train với 24 vị trí mã
+python -m src.behavior_ids control --mode drop --ids semantic_ids_hyb.npy --behavior-codes 8 \
+    --out semantic_ids_text24.npy --processed-dir $P --reference pq_rq1=semantic_ids_pq.npy
+python -m adapters.load_ids ids --processed-dir $P --npy semantic_ids_text24.npy --name text24 --n-codebook 24  # -> text24_OPQ24,IVF1,PQ24x8.sem_ids
+python scripts/run_rpg.py --sent_emb_model=x/text24 --n_codebook=24 --seed=42                     # run_id text24_s42
+# 4. So các biến thể trên bảng run (Welch trên 3 seed chỉ để tham khảo)
+python -m src.behavior_ids compare --variant hyb --baseline pq opq hybshuf text24 --out reports/behavior/hyb_vs_baselines.csv
+```
+
+Trên Colab, các bước này nằm trong notebook v9.5 (thử nhanh, chốt `hyb`), v9.2 (train), v9.6 (kiểm soát `hybshuf`) và v9.7 (kiểm soát `text24`).
+
 ## Tải dữ liệu Beauty 2014 (phần B)
 
 Script tải dữ liệu chỉ dùng thư viện chuẩn Python, chạy được trước khi cài các thư viện mô hình:

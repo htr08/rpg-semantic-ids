@@ -1,0 +1,17 @@
+{
+  "run_id": "random_colab_s42",
+  "seed": 42,
+  "gpu_hours": 1.43,
+  "best_epoch": 75,
+  "best_val_ndcg10": 0.050022270530462265,
+  "test": {
+    "ndcg@5": 0.03164559602737427,
+    "ndcg@10": 0.03727288171648979,
+    "recall@5": 0.04525332152843475,
+    "recall@10": 0.06269284337759018,
+    "n_visited_items": 6815.3388671875
+  },
+  "sent_emb_model": "x/random",
+  "checkpoint": "/content/drive/MyDrive/rpg/ckpt/random_colab_s42/random_colab_s42-run_rpg.py-Nov-29-2026_16-25-3f6e2b.pth",
+  "finished_at": "2026-11-29 17:51"
+}
