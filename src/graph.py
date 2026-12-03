@@ -58,15 +58,20 @@ def build_adjacency(codes, token_weights, *, codebook_size, k, block_size=512):
 
 
 def directed_edges(adjacency):
-    """Chỉ số hàng và cột của cạnh thật, bỏ padding và tự nối."""
+    """Chỉ số item nguồn và item đích (ID − 1) của cạnh thật, bỏ padding và tự nối."""
     rows, columns = np.where((adjacency > 0) & (adjacency != np.arange(1, len(adjacency) + 1)[:, None]))
     return rows, adjacency[rows, columns] - 1
 
 
-def summarize_degrees(degree, train_counts, head_items):
-    """Tóm tắt bậc vào và mức trùng giữa 20 hub với nhóm phổ biến."""
+def summarize_degrees(degree, train_counts, head_items, n_hubs=20):
+    """Tóm tắt bậc vào và mức trùng giữa ``n_hubs`` hub với nhóm phổ biến.
+
+    Hub là ``n_hubs`` item có bậc vào cao nhất, hòa thì ưu tiên ``item_id`` nhỏ hơn.
+    ``p_at_least_head_hubs_if_independent`` là P(X ≥ số hub phổ biến) với X theo phân
+    phối siêu bội khi chọn ngẫu nhiên ``n_hubs`` item.
+    """
     n_items = len(degree)
-    rank = np.lexsort((np.arange(n_items), -degree))[:20]
+    rank = np.lexsort((np.arange(n_items), -degree))[:n_hubs]
     head_hubs = sum(int(index + 1) in head_items for index in rank)
     rho = spearmanr(degree, train_counts) if np.ptp(degree) and np.ptp(train_counts) else None
     return {

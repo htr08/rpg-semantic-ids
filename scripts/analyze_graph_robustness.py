@@ -48,12 +48,27 @@ def describe_sample(values):
     return {"mean": mean(values), "sample_std": stdev(values), "min": min(values), "max": max(values)}
 
 
-def load_or_build(path, reuse, codes, weights, config):
+def provenance_path(path):
+    return path.with_name(path.name + ".inputs.json")
+
+
+def reusable(path, reuse, provenance):
+    """Chỉ dùng lại cache khi file phụ ghi đúng đầu vào của lượt chạy hiện tại."""
     if not (reuse and path.exists()):
+        return False
+    record = provenance_path(path)
+    if not record.exists() or json.loads(record.read_bytes()) != provenance:
+        raise ValueError(f"Cache {path} không được dựng từ đầu vào hiện tại; chạy lại không có --reuse-artifacts")
+    return True
+
+
+def load_or_build(path, reuse, codes, weights, config, provenance):
+    if not reusable(path, reuse, provenance):
         adjacency = build_adjacency(
             codes, weights, codebook_size=config["codebook_size"], k=config["n_edges"], block_size=config["block_size"],
         )
         np.save(path, adjacency, allow_pickle=False)
+        write_json(provenance_path(path), provenance)
     adjacency = np.load(path, allow_pickle=False)
     if (adjacency.shape != (len(codes), config["n_edges"]) or adjacency.dtype.kind not in "iu"
             or adjacency.min() < 0 or adjacency.max() > len(codes)):
@@ -87,18 +102,20 @@ def degree_trials(trained, randomized, train_counts, head_items):
     return result
 
 
-def community_trials(adjacency, labels, work_dir, reuse, first_seed):
+def community_trials(adjacency, labels, work_dir, reuse, first_seed, provenance):
     rows = []
     graph = None
     for seed in range(first_seed, first_seed + 10):
         path = work_dir / f"louvain_{seed}.json"
-        if reuse and path.exists():
+        trial = {**provenance, "louvain_seed": seed}
+        if reusable(path, reuse, trial):
             row = json.loads(path.read_bytes())
         else:
             if graph is None:
                 graph = undirected_graph(len(adjacency), *directed_edges(adjacency))
             row = analyze_communities(graph, labels, seed)
             write_json(path, row)
+            write_json(provenance_path(path), trial)
         rows.append(row)
     return {
         "per_seed": rows,
@@ -125,7 +142,7 @@ def main(argv=None):
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "graph_hubness.yaml")
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--reuse-artifacts", action="store_true",
-                        help="Dùng lại adjacency và Louvain đã dựng bằng cùng đầu vào ở work-dir")
+                        help="Dùng lại adjacency và Louvain ở work-dir; từ chối khi file *.inputs.json thiếu hoặc lệch đầu vào")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
@@ -141,14 +158,19 @@ def main(argv=None):
         if len(embeddings) != len(items):
             raise ValueError("Embedding và catalog có số item khác nhau")
         args.work_dir.mkdir(parents=True, exist_ok=True)
+        shared = {"semantic_ids_sha256": sha256_file(args.semantic_ids), "config_sha256": sha256_file(args.config)}
         trained, randomized, inputs = {}, {}, {}
         for seed, checkpoint in zip(SEEDS, args.checkpoints, strict=True):
             weights = load_checkpoint_weights(checkpoint)
+            source = {**shared, "checkpoint_sha256": sha256_file(checkpoint)}
             trained_file = args.work_dir / f"main_s{seed}.npy"
             random_file = args.work_dir / f"random_s{seed}.npy"
-            trained[seed] = load_or_build(trained_file, args.reuse_artifacts, codes, weights, config)
+            trained[seed] = load_or_build(trained_file, args.reuse_artifacts, codes, weights, config, source)
             control = torch.randn(weights.shape, dtype=torch.float32, generator=torch.Generator().manual_seed(seed)) * 0.02
-            randomized[seed] = load_or_build(random_file, args.reuse_artifacts, codes, control, config)
+            randomized[seed] = load_or_build(
+                random_file, args.reuse_artifacts, codes, control, config,
+                {**source, "random_token_seed": seed, "random_token_std": 0.02},
+            )
             inputs[seed] = {
                 "checkpoint_sha256": sha256_file(checkpoint), "trained_adjacency_sha256": sha256_file(trained_file),
                 "random_token_adjacency_sha256": sha256_file(random_file),
@@ -161,7 +183,10 @@ def main(argv=None):
                 inputs[seed]["upstream_parity"] = result
 
         scores = degree_trials(trained, randomized, counts, context.head_items)
-        louvain = community_trials(trained[42], labels, args.work_dir, args.reuse_artifacts, config["louvain_seed"])
+        louvain = community_trials(
+            trained[42], labels, args.work_dir, args.reuse_artifacts, config["louvain_seed"],
+            {**shared, "adjacency_sha256": inputs[42]["trained_adjacency_sha256"]},
+        )
         reduced, _ = fit_pca(l2_normalize(embeddings), n_components=50, seed=42)
         groups, _, _ = run_kmeans(reduced, k=7, n_init=5, seed=42)
         report = {

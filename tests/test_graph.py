@@ -8,11 +8,14 @@ import networkx as nx
 import numpy as np
 import pytest
 
+from math import comb
+
+from scripts import analyze_graph_robustness as robustness
 from scripts.analyze_graph_robustness import degrees_at_depth, uniform_null_degrees
 from scripts.verify_graph_parity import compare_adjacencies
 from src import graph
 from src.evaluate import build_evaluation_context
-from src.graph import analyze_graph, build_adjacency, load_config
+from src.graph import analyze_graph, build_adjacency, load_config, summarize_degrees
 
 
 def test_adjacency_matches_dense_token_cosines_with_rpg_item_ids():
@@ -164,3 +167,71 @@ def test_parity_distinguishes_order_from_neighbor_set():
         "n_items": 3, "neighbors_per_item": 2, "positions_compared": 6, "positions_different": 3,
         "rows_with_different_ordered_neighbors": 2, "rows_with_different_neighbor_set": 1,
     }
+
+
+def test_head_hub_p_value_matches_hand_count():
+    # 10 item, nhóm phổ biến {1, 2, 3, 4}; 5 hub (ID 1, 2, 3, 5, 6) có 3 item phổ biến.
+    degree = np.array([9, 8, 7, 0, 6, 5, 1, 1, 1, 1])
+    summary, hubs = summarize_degrees(degree, np.arange(10), {1, 2, 3, 4}, n_hubs=5)
+    popularity = summary["popularity"]
+    assert (hubs + 1).tolist() == [1, 2, 3, 5, 6] and popularity["head_hubs"] == 3
+    assert popularity["expected_head_hubs_if_independent"] == pytest.approx(5 * 4 / 10)
+    # P(X >= 3) = [C(4,3)C(6,2) + C(4,4)C(6,1)] / C(10,5) = 66/252
+    expected = (comb(4, 3) * comb(6, 2) + comb(4, 4) * comb(6, 1)) / comb(10, 5)
+    assert popularity["p_at_least_head_hubs_if_independent"] == pytest.approx(expected)
+
+
+CONFIG = {"codebook_size": 3, "n_edges": 2, "block_size": 2}
+CODES = np.zeros((3, 2), dtype=int)
+SOURCE = {"checkpoint_sha256": "a", "semantic_ids_sha256": "b", "config_sha256": "c"}
+
+
+def fake_build(calls):
+    def build(codes, weights, **kwargs):
+        calls.append(kwargs)
+        return np.array([[1, 2], [2, 3], [3, 1]])
+    return build
+
+
+def test_adjacency_cache_records_inputs_and_reuses_only_matching_ones(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(robustness, "build_adjacency", fake_build(calls))
+    path = tmp_path / "main_s42.npy"
+    built = robustness.load_or_build(path, True, CODES, None, CONFIG, SOURCE)
+    assert len(calls) == 1
+    assert json.loads(robustness.provenance_path(path).read_text(encoding="utf-8")) == SOURCE
+    reused = robustness.load_or_build(path, True, CODES, None, CONFIG, SOURCE)
+    assert len(calls) == 1 and np.array_equal(built, reused)
+    with pytest.raises(ValueError, match="không được dựng từ đầu vào hiện tại"):
+        robustness.load_or_build(path, True, CODES, None, CONFIG, {**SOURCE, "checkpoint_sha256": "khác"})
+    robustness.load_or_build(path, False, CODES, None, CONFIG, {**SOURCE, "checkpoint_sha256": "khác"})
+    assert len(calls) == 2
+
+
+def test_adjacency_cache_without_inputs_record_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(robustness, "build_adjacency", fake_build([]))
+    path = tmp_path / "main_s42.npy"
+    np.save(path, np.array([[1, 2], [2, 3], [3, 1]]))
+    with pytest.raises(ValueError, match="--reuse-artifacts"):
+        robustness.load_or_build(path, True, CODES, None, CONFIG, SOURCE)
+
+
+def test_louvain_cache_is_tied_to_adjacency_and_seed(tmp_path, monkeypatch):
+    seeds = []
+
+    def communities(graph_, labels, seed):
+        seeds.append(seed)
+        agreement = {"nmi": seed / 100, "ami": seed / 100}
+        return {"n_communities": 2, "modularity": seed / 100,
+                "category_agreement": {"leaf": agreement, "level3": agreement}}
+
+    monkeypatch.setattr(robustness, "analyze_communities", communities)
+    adjacency = np.array([[1, 2], [2, 3], [3, 1]])
+    first = robustness.community_trials(adjacency, {}, tmp_path, True, 42, {"adjacency_sha256": "x"})
+    assert seeds == list(range(42, 52))
+    record = json.loads((tmp_path / "louvain_42.json.inputs.json").read_text(encoding="utf-8"))
+    assert record == {"adjacency_sha256": "x", "louvain_seed": 42}
+    assert robustness.community_trials(adjacency, {}, tmp_path, True, 42, {"adjacency_sha256": "x"}) == first
+    assert seeds == list(range(42, 52))
+    with pytest.raises(ValueError, match="không được dựng từ đầu vào hiện tại"):
+        robustness.community_trials(adjacency, {}, tmp_path, True, 42, {"adjacency_sha256": "y"})

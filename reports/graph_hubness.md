@@ -2,11 +2,13 @@
 
 Đồ thị kNN có hướng cho biết sản phẩm nào xuất hiện thường xuyên trong danh sách láng giềng. Louvain và modularity đo cấu trúc cộng đồng trên phiên bản vô hướng của cùng đồ thị.
 
+**Kết luận.** Ở phạm vi giải mã k = 200, hubness yếu: skewness bậc vào là 0,365–0,380 qua ba checkpoint (đồ thị ngẫu nhiên cùng bậc ra: 0,040–0,072), và đồ thị đã train phân tán ít hơn đối chứng trọng số token ngẫu nhiên (độ lệch chuẩn 28,14–28,69 so với 32,64–33,00). Ở N₁₀, hubness ở mức vừa (skewness 1,070–1,156, mốc ngẫu nhiên 0,282–0,343). Hub chủ yếu do cấu trúc mã OPQ: hạng bậc vào của đồ thị đã train và đối chứng dùng cùng mã tương quan ρ = 0,577–0,596. Ở k = 200, hub không gắn với độ phổ biến (ρ = 0,001–0,018; 4–5/20 hub thuộc nhóm phổ biến, bằng mức kỳ vọng 4/20). Cộng đồng Louvain yếu (modularity 0,119) và khớp danh mục kém hơn k-means văn bản cùng số nhóm (NMI lá 0,222 so với 0,449).
+
 ## Cách dựng và đối chiếu
 
 Ba checkpoint OPQ seed 42–44 dùng cùng semantic ID cho 12.101 sản phẩm Beauty, ghép theo ASIN. Điểm giữa hai sản phẩm là trung bình cosine đã đưa về [0, 1] qua 32 vị trí token. Đồ thị giải mã giữ 200 ứng viên mỗi hàng theo cấu hình Beauty, sau khi bỏ tự nối còn 199 cạnh ra mỗi item. Phép đo N₁₀ lấy 10 láng giềng khác nguồn có hạng cao nhất để kiểm tra hubness ở phạm vi nhỏ hơn. Hub trong bảng là 20 item có bậc vào cao nhất, hòa thì ưu tiên `item_id` nhỏ hơn. [Cấu hình nhóm](../configs/rpg_main.yaml#L29) · [Lệnh Beauty của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/README.md)
 
-Trên CPU, cả 2.420.200 vị trí adjacency của mỗi checkpoint đều khớp với hai hàm dựng đồ thị RPG tại commit `7dcf95c`, kể cả thứ tự. Với seed 42, đối chiếu adjacency CPU và GPU cho thấy 1.010 hàng khác thứ tự và 12 hàng khác tập láng giềng. Thí nghiệm ablation dùng adjacency GPU gốc và lặp lại đúng ranking của lượt export. [Đối chiếu CPU, checksum và phiên bản](graph_robustness.json) · [Đối chiếu CPU/GPU và replay ranking](https://github.com/htr08/rpg-semantic-ids/blob/graph/hub-reduction/reports/rpg_graph_ablation.md)
+Trên CPU, cả 2.420.200 vị trí adjacency của mỗi checkpoint đều khớp với hai hàm dựng đồ thị RPG tại commit `7dcf95c`, kể cả thứ tự. Với seed 42, đối chiếu adjacency CPU và GPU cho thấy 1.010 hàng khác thứ tự và 12 hàng khác tập láng giềng. Thí nghiệm ablation dùng adjacency GPU gốc và lặp lại đúng ranking của lượt export. [Đối chiếu CPU, checksum và phiên bản](graph_robustness.json) · [Đối chiếu CPU/GPU và replay ranking](https://github.com/htr08/rpg-semantic-ids/blob/e50480b16f1609f6273e186c4efc3d429ac635a0/reports/rpg_graph_ablation.md)
 
 ## Bậc vào và độ phổ biến
 
@@ -16,27 +18,38 @@ Khoảng trong bảng là min–max qua ba seed. Đối chứng đồ thị ng�
 |---|---|---:|---:|---:|
 | k = 200 | Trọng số đã train | 28,14–28,69 | 0,365–0,380 | 325–363 |
 | k = 200 | Trọng số token ngẫu nhiên | 32,64–33,00 | 0,316–0,339 | 342–364 |
-| k = 200 | Đồ thị ngẫu nhiên cùng bậc ra | 13,80–14,01 | 0,039–0,072 | 248–251 |
+| k = 200 | Đồ thị ngẫu nhiên cùng bậc ra | 13,81–14,01 | 0,040–0,072 | 248–251 |
 | N₁₀ | Trọng số đã train | 4,35–4,40 | 1,070–1,156 | 42–44 |
 | N₁₀ | Trọng số token ngẫu nhiên | 4,20–4,24 | 1,019–1,032 | 42–44 |
 | N₁₀ | Đồ thị ngẫu nhiên cùng bậc ra | 3,13–3,18 | 0,282–0,343 | 24–25 |
 
 Đồ thị giải mã có nhiều item bậc vào cao hơn mốc ngẫu nhiên ở cả hai phạm vi. Thay trọng số token bằng mẫu ngẫu nhiên vẫn giữ phần lớn độ lệch phải, và hạng bậc vào của hai đồ thị dùng cùng mã OPQ tương quan ρ = 0,577–0,596 ở k = 200. Đây là bằng chứng cấu trúc mã góp phần tạo hub. Độ phân tán ở đối chứng trọng số ngẫu nhiên cao hơn đồ thị đã train. Ba checkpoint đã train có hạng bậc vào khá ổn định ở k = 200 (ρ = 0,798–0,819), nhưng từng cặp chỉ trùng 6–8 trong top-20.
 
-Độ phổ biến tính bằng số lượt tương tác train, gồm lượt mua lặp. Ở k = 200, Spearman với độ phổ biến chỉ 0,001–0,018. Riêng seed 42 có 5/20 hub thuộc nhóm 20% item phổ biến nhất, gần kỳ vọng 4/20 nếu độc lập (P(X ≥ 5) = 0,371). Ở N₁₀, tương quan đạt 0,090–0,093 (p < 0,001) và có 8–9/20 hub thuộc nhóm phổ biến. Bậc vào cũng tương quan dương với số lần xuất hiện trong top-10 của RPG ở seed 42 (ρ ≈ 0,188). [Bảng từng seed](graph_robustness.json) · [Phân tích top-10 ở PR #22](https://github.com/htr08/rpg-semantic-ids/blob/eval/rq4-analysis/reports/rq4_analysis.md#b%E1%BB%95-sung-rq3--hub-trong-top-10)
+Độ phổ biến tính bằng số lượt tương tác train, gồm lượt mua lặp. Ở k = 200, Spearman giữa bậc vào và độ phổ biến chỉ 0,001–0,018 (p = 0,87; 0,44; 0,047 ở seed 42, 43, 44). Qua ba seed có 4–5/20 hub thuộc nhóm 20% item phổ biến nhất, bằng kỳ vọng 4/20 nếu độc lập (với 5/20, P(X ≥ 5) = 0,371). Hai đối chứng cho thấy không thể đọc kết quả này thành "train tạo hub phổ biến".
+
+| Phạm vi | Đồ thị | Spearman với độ phổ biến | Hub thuộc nhóm phổ biến |
+|---|---|---:|---:|
+| k = 200 | Trọng số đã train | 0,001–0,018 | 4–5/20 |
+| k = 200 | Trọng số token ngẫu nhiên | 0,038–0,048 (p < 10⁻⁴) | 6–9/20 |
+| k = 200 | Đồ thị ngẫu nhiên cùng bậc ra | −0,011 – −0,007 | 3–4/20 |
+| N₁₀ | Trọng số đã train | 0,090–0,093 (p < 10⁻²²) | 8–9/20 |
+| N₁₀ | Trọng số token ngẫu nhiên | 0,059–0,071 (p < 10⁻¹⁰) | 8–12/20 |
+| N₁₀ | Đồ thị ngẫu nhiên cùng bậc ra | −0,012 – −0,011 | 3–5/20 |
+
+Ở k = 200, đồ thị đã train liên hệ với độ phổ biến yếu hơn đối chứng cùng mã OPQ. Ở N₁₀ cả hai cùng có tương quan dương nhỏ và số hub phổ biến chồng lấn nhau. Bậc vào cũng tương quan dương với số lần xuất hiện trong top-10 của RPG ở seed 42 (ρ ≈ 0,188). [Bảng từng seed](graph_robustness.json) · [Phân tích top-10 ở PR #22](https://github.com/htr08/rpg-semantic-ids/blob/b89a119ca5c94b2f8b398695fdb983b283f33739/reports/rq4_analysis.md#b%E1%BB%95-sung-rq3--hub-trong-top-10)
 
 ![Phân bố bậc vào và tương quan với độ phổ biến ở checkpoint seed 42, k = 200](figures/graph_hubness.png)
 
 ## Cộng đồng Louvain
 
-Đồ thị OPQ seed 42 có 1.305.638 cạnh khi chuyển sang vô hướng và nối hai item nếu có cạnh theo ít nhất một hướng. Louvain qua 10 seed 42–51 cho 7–9 cộng đồng (7,50 ± 0,71), modularity 0,1189 ± 0,0010. Nhãn theo đường danh mục chính của RQ1 có 220 lớp lá và 43 lớp cấp 3.
+Đồ thị OPQ seed 42 có 1.305.638 cạnh khi chuyển sang vô hướng và nối hai item nếu có cạnh theo ít nhất một hướng. Louvain qua 10 seed 42–51 cho 7–9 cộng đồng (7,50 ± 0,71), modularity 0,1189 ± 0,0010, tức cấu trúc cộng đồng yếu. Louvain chạy với resolution mặc định 1; với 12.101 item mà chỉ có 7–9 cộng đồng, giới hạn độ phân giải của modularity có thể đã gộp các nhóm nhỏ. Chưa thử resolution lớn hơn 1. Nhãn theo đường danh mục chính của RQ1 có 220 lớp lá và 43 lớp cấp 3.
 
 | Phương pháp | NMI lá | AMI lá | NMI cấp 3 | AMI cấp 3 |
 |---|---:|---:|---:|---:|
 | Louvain, 10 seed | 0,222 ± 0,018 | 0,207 ± 0,017 | 0,221 ± 0,021 | 0,217 ± 0,021 |
 | K-means văn bản, k = 7 | 0,449 | 0,439 | 0,525 | 0,523 |
 
-Ở cùng mức 7 cụm của lượt Louvain seed 42, k-means trên embedding văn bản khớp nhãn danh mục rõ hơn. Mốc k-means dùng quy trình của C (chuẩn hóa L2, PCA 50 chiều, 5 lần khởi tạo, seed 42). Độ lệch chuẩn của bảng Louvain chỉ phản ánh thay đổi seed phân cụm trên một checkpoint. [Báo cáo từng lượt Louvain](graph_robustness.json) · [Quy trình k-means của C](../src/clustering.py)
+Ở cùng mức 7 cụm của lượt Louvain seed 42, k-means trên embedding văn bản khớp nhãn danh mục rõ hơn. Mốc k-means dùng quy trình của C (chuẩn hóa L2, PCA 50 chiều, 5 lần khởi tạo) và chỉ chạy một seed (42), nên không có độ lệch chuẩn như dòng Louvain. Độ lệch chuẩn của bảng Louvain chỉ phản ánh thay đổi seed phân cụm trên một checkpoint. [Báo cáo từng lượt Louvain](graph_robustness.json) · [Quy trình k-means của C](../src/clustering.py)
 
 ## Tái lập
 
@@ -54,4 +67,4 @@ python -m scripts.verify_graph_parity --repo /path/RPG_KDD2025 \
   --adjacency experiments/graph_robustness/main_s42.npy --output experiments/graph_robustness/parity_42.json
 ```
 
-Lặp lệnh đối chiếu cho seed 43 và 44, rồi chạy lại lệnh tổng hợp với `--reuse-artifacts` để ghi kết quả parity vào báo cáo JSON. Trong lần kiểm tra này, dựng một adjacency mất khoảng 8–9 giây với bốn luồng PyTorch. Mỗi lượt Louvain mất khoảng 43–90 giây khi chạy hai tiến trình song song trên Windows.
+Lặp lệnh đối chiếu cho seed 43 và 44, rồi chạy lại lệnh tổng hợp với `--reuse-artifacts` để ghi kết quả parity vào báo cáo JSON. Mỗi adjacency và mỗi lượt Louvain trong `--work-dir` có file `*.inputs.json` ghi SHA-256 của checkpoint, `.sem_ids`, config (và adjacency, seed Louvain). `--reuse-artifacts` từ chối dùng lại khi file này thiếu hoặc lệch đầu vào hiện tại, nên cache dựng trước khi có cơ chế này phải dựng lại. Trong lần kiểm tra này, dựng một adjacency mất khoảng 8–9 giây với bốn luồng PyTorch. Mỗi lượt Louvain mất khoảng 43–90 giây khi chạy hai tiến trình song song trên Windows.
