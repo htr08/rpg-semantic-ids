@@ -14,7 +14,7 @@
       "train": "e4fe29a4108980c3e313bc47e4914094971da68ba847996dc75c362eec74bd1d",
       "items": "6c37776f8a25d4c63f066e6a02525e9984b71f5972033851c894d12e217f1378"
     },
-    "config_sha256": "bbc113ad6e4118c288bfbe74fdb93b10168189e56905c6dbcb56afe7b316f741"
+    "config_sha256": "bcbd27e0312b84bc2ccbf2199f062336caa135b5a45e85f32ddef3ae9f6ffc35"
   },
   "models": {
     "popularity": {
@@ -531,6 +531,7 @@
     "adjacency": "experiments/graph_hubness/adjacency.npy",
     "adjacency_sha256": "c4a904326607fc5c8ee4c0b3920f5db7169cc096226b6e2e3b3baca0ba3df90b",
     "indegree_sha256": "ac05ba101a0d5452ebe8be0264fce2c7923e50b4a55e7b770b9f455429a2b33a",
+    "indegree_sum": 2408099,
     "hubs": 20,
     "hub_catalog_fraction": 0.0016527559705809436,
     "runs": {

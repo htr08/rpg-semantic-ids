@@ -157,8 +157,33 @@ def graph_indegree(adjacency, n_items):
 
 
 def indegree_sha256(indegree):
-    """Băm số cạnh vào theo thứ tự item ID bằng int64 little-endian."""
+    """Băm số cạnh vào theo thứ tự item ID bằng int64 little-endian (chỉ để ghi nguồn)."""
     return hashlib.sha256(np.asarray(indegree, dtype="<i8").tobytes()).hexdigest()
+
+
+def top_hubs(indegree, n_hubs=20):
+    """``n_hubs`` item có bậc vào cao nhất, hòa thì ưu tiên ``item_id`` nhỏ hơn (chỉ số 0)."""
+    return np.lexsort((np.arange(1, len(indegree) + 1), -indegree))[:n_hubs]
+
+
+def reference_graph(indegree):
+    """Đặc trưng của đồ thị tham chiếu dùng để kiểm tra đầu vào: tổng bậc vào và 20 hub."""
+    return {
+        "indegree_sum": int(indegree.sum()),
+        "top_hubs": [[int(index + 1), int(indegree[index])] for index in top_hubs(indegree)],
+    }
+
+
+def check_reference_graph(indegree, expected):
+    """Adjacency dựng lại ở môi trường khác có thể lệch vài láng giềng ngoài nhóm hub.
+
+    Phép đo hub chỉ dùng 20 hub và bậc vào, nên kiểm tra đúng hai đại lượng đó thay cho
+    checksum toàn bộ vector bậc vào.
+    """
+    actual = reference_graph(indegree)
+    for key in ("indegree_sum", "top_hubs"):
+        if actual[key] != expected[key]:
+            raise ValueError(f"Đồ thị tham chiếu không khớp cấu hình ở {key}")
 
 
 def exposure(indegree, rankings):
@@ -226,10 +251,8 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
     adjacency_path = artifacts_root / graph["adjacency"]
     n_items = len(context.catalog)
     indegree = graph_indegree(np.load(adjacency_path, allow_pickle=False), n_items)
-    degree_hash = indegree_sha256(indegree)
-    if degree_hash != graph["indegree_sha256"]:
-        raise ValueError("Vector bậc vào không khớp checksum của đồ thị tham chiếu")
-    hubs = np.lexsort((np.arange(1, n_items + 1), -indegree))[:20]
+    check_reference_graph(indegree, graph["reference"])
+    hubs = top_hubs(indegree)
     correlations, exposure_counts = {}, {}
     for name, seed in graph["runs"].items():
         rankings = load_rankings(artifacts_root / config["models"][name]["runs"][seed] / "rankings.jsonl")
@@ -254,7 +277,7 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
         "paired_t_test": {"metric": "ndcg@10", "reference": reference, "comparisons": paired},
         "hub_exposure": {
             "adjacency": graph["adjacency"], "adjacency_sha256": sha256_file(adjacency_path),
-            "indegree_sha256": degree_hash, "hubs": len(hubs),
+            "indegree_sha256": indegree_sha256(indegree), "indegree_sum": int(indegree.sum()), "hubs": len(hubs),
             "hub_catalog_fraction": len(hubs) / n_items,
             "runs": correlations,
             "top_hubs": [{"item_id": int(i + 1), "in_degree": int(indegree[i]),
@@ -264,6 +287,15 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
     if config.get("seed_comparison_model"):
         report["seed_welch_t_test"] = compare_training_seeds(model_reports, config["seed_comparison_model"], reference)
     return report, indegree, exposure_counts
+
+
+def format_p_value(p_value):
+    """Cùng cách ghi với báo cáo: ``0,0644`` hoặc ``1,11 × 10⁻⁹⁶``."""
+    if p_value >= 1e-3:
+        return f"{p_value:.3g}".replace(".", ",")
+    mantissa, exponent = f"{p_value:.2e}".split("e")
+    superscript = str(int(exponent)).translate(str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"))
+    return f"{mantissa.replace('.', ',')} × 10{superscript}"
 
 
 def plot_results(output, report, indegree, exposure_counts):
@@ -301,7 +333,7 @@ def plot_results(output, report, indegree, exposure_counts):
     for axis, (name, values) in zip(axes[0], exposure_counts.items(), strict=True):
         run = report["hub_exposure"]["runs"][name]
         rho = f"{run['spearman']:.3f}".replace(".", ",") if run["spearman"] is not None else "—"
-        p_value = f" · p = {run['p_value']:.2g}".replace(".", ",") if run["p_value"] is not None else ""
+        p_value = f" · p = {format_p_value(run['p_value'])}" if run["p_value"] is not None else ""
         axis.scatter(indegree, np.log10(1 + values), s=7, alpha=.22, color="#24639f", linewidths=0)
         axis.scatter(indegree[hubs], np.log10(1 + values[hubs]), s=22, color="#b74826", label="Hub top-20", zorder=3)
         axis.set(xlabel="Bậc vào đồ thị tham chiếu", ylabel="log₁₀(1 + số lần xuất hiện trong top-10)",

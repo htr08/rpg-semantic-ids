@@ -9,7 +9,7 @@ from sklearn.exceptions import ConvergenceWarning
 
 from scripts.analyze_rq4 import (
     METRICS, analyze, compare_training_seeds, exposure, graph_indegree, group_scores,
-    indegree_sha256, load_model, segment_users,
+    format_p_value, load_model, reference_graph, segment_users,
 )
 from src.evaluate import build_evaluation_context, main as evaluate
 from src.preprocessing import sha256_file, write_json, write_jsonl
@@ -134,7 +134,7 @@ def test_hub_exposure_retains_zero_count_items_and_excludes_self_edges():
     assert result["spearman"] == pytest.approx(1)
 
 
-def test_analyze_uses_shared_scorer_and_accepts_reordered_neighbors(tmp_path):
+def test_analyze_uses_shared_scorer_and_checks_reference_graph(tmp_path):
     processed, splits = tmp_path / "processed", tmp_path / "splits"
     processed.mkdir()
     splits.mkdir()
@@ -169,7 +169,7 @@ def test_analyze_uses_shared_scorer_and_accepts_reordered_neighbors(tmp_path):
     np.save(path, adjacency[:, ::-1])
     config = {
         "models": models, "segments": {"n_clusters": 2, "seed": 42}, "reference_model": "opq",
-        "hub_exposure": {"adjacency": path.name, "indegree_sha256": indegree_sha256(degrees), "runs": {"opq": 42}},
+        "hub_exposure": {"adjacency": path.name, "reference": reference_graph(degrees), "runs": {"opq": 42}},
     }
     report, actual, counts = analyze(config, processed, splits, artifacts_root=tmp_path)
     np.testing.assert_array_equal(actual, degrees)
@@ -181,7 +181,36 @@ def test_analyze_uses_shared_scorer_and_accepts_reordered_neighbors(tmp_path):
     assert cold[0]["ndcg@10"]["other"] == pytest.approx(1 / 6)
     assert sum(g["users"] for g in report["segmentation"]["groups"]) == 3
     assert report["paired_t_test"]["comparisons"]["other"]["mean_difference"] == pytest.approx(-2 / 3)
-    adjacency[2, 1] = 4
-    np.save(path, adjacency)
-    with pytest.raises(ValueError, match="Vector bậc vào"):
+    assert report["hub_exposure"]["indegree_sum"] == 22
+    # Đổi một cạnh làm lệch bậc vào của hub: bị từ chối.
+    changed = adjacency.copy()
+    changed[2, 1] = 4
+    np.save(path, changed)
+    with pytest.raises(ValueError, match="top_hubs"):
         analyze(config, processed, splits, artifacts_root=tmp_path)
+    # Bỏ một cạnh: tổng bậc vào lệch.
+    changed = adjacency.copy()
+    changed[2, 1] = 0
+    np.save(path, changed)
+    with pytest.raises(ValueError, match="indegree_sum"):
+        analyze(config, processed, splits, artifacts_root=tmp_path)
+
+
+def test_reference_graph_ignores_changes_outside_hubs():
+    # 30 item; hub là các item có bậc vào cao. Chuyển một cạnh giữa hai item ngoài top-20
+    # giữ nguyên tổng và 20 hub, nên vẫn được chấp nhận.
+    degree = np.concatenate([np.arange(50, 30, -1), [3, 3, 2, 2, 1, 1, 1, 1, 1, 1]])
+    moved = degree.copy()
+    moved[20] -= 1
+    moved[29] += 1
+    assert reference_graph(moved) == reference_graph(degree)
+    moved[0] -= 1
+    moved[29] += 1
+    assert reference_graph(moved)["top_hubs"] != reference_graph(degree)["top_hubs"]
+
+
+@pytest.mark.parametrize("p_value, text", [
+    (0.0644, "0,0644"), (0.0471, "0,0471"), (1.11e-96, "1,11 × 10⁻⁹⁶"), (4.0e-9, "4,00 × 10⁻⁹"),
+])
+def test_p_value_format_matches_report(p_value, text):
+    assert format_p_value(p_value) == text

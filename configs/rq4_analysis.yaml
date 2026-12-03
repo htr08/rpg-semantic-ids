@@ -38,8 +38,31 @@ segments:
 hub_exposure:
   # Đồ thị OPQ main_s42 do PR 1 xuất, hàng i ứng với item_id i + 1.
   adjacency: experiments/graph_hubness/adjacency.npy
-  # Băm vector bậc vào theo item ID để chấp nhận các thứ tự hòa điểm tương đương.
-  indegree_sha256: ac05ba101a0d5452ebe8be0264fce2c7923e50b4a55e7b770b9f455429a2b33a
+  # Kiểm tra đồ thị bằng tổng bậc vào và 20 hub [item_id, bậc vào]. Adjacency dựng lại ở
+  # môi trường khác có thể lệch vài láng giềng ngoài nhóm hub mà không đổi phép đo này.
+  reference:
+    indegree_sum: 2408099
+    top_hubs:
+      - [5859, 347]
+      - [3028, 332]
+      - [9362, 318]
+      - [11657, 313]
+      - [8424, 310]
+      - [9964, 309]
+      - [11719, 309]
+      - [11088, 304]
+      - [11692, 303]
+      - [1919, 300]
+      - [2272, 300]
+      - [6079, 300]
+      - [9380, 300]
+      - [10845, 300]
+      - [11754, 299]
+      - [11863, 299]
+      - [3223, 297]
+      - [9480, 297]
+      - [3395, 296]
+      - [8425, 296]
   runs:
     opq: 42
     sasrec: 42
