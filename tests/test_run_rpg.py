@@ -293,3 +293,20 @@ def test_main_rejects_mismatched_history_length(tmp_path, monkeypatch, export_in
     monkeypatch.setattr(rpg_rankings, "run_with_rankings", lambda *a, **kw: pytest.fail("không được chấm"))
     with pytest.raises(ValueError, match="max_item_seq_len=50.*max_history=12"):
         run(tmp_path, *export_inputs.flags, "--rankings-output", str(tmp_path / "rankings.jsonl"))
+
+
+def test_main_adapter_mode_b_with_24_codes(tmp_path, fake_code_goc):
+    # control 24 mã văn bản: file adapter mang chuỗi OPQ24,IVF1,PQ24x8, config truyền n_codebook = 24
+    proc = make_cache(tmp_path)
+    A.write_semantic_ids(np.zeros((3, 24), dtype=int), proc, "text24", n_codebook=24)
+    assert A.sem_ids_path(proc, "text24", 24).name == "text24_OPQ24,IVF1,PQ24x8.sem_ids"
+    with pytest.raises(FileNotFoundError):                              # m mặc định 32: không thấy file
+        run(tmp_path, "--sent_emb_model", "x/text24")
+    out = run(tmp_path, "--sent_emb_model", "x/text24", "--n_codebook", "24")
+    assert out["run_id"] == "text24_s42" and fake_code_goc.calls[0]["cfg"]["n_codebook"] == 24
+
+
+def test_main_rejects_non_default_codebook_without_adapter(tmp_path, fake_code_goc):
+    with pytest.raises(ValueError, match="adapter"):
+        run(tmp_path, "--n_codebook", "24")
+    assert fake_code_goc.calls == []

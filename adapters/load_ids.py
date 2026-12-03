@@ -83,12 +83,14 @@ def sidecar_path(proc_dir: str | Path, name: str) -> Path:
     return Path(proc_dir) / f"{name}.adapter.json"
 
 
-def run_args(name: str, sent_emb_dim: int | None = None) -> dict:
+def run_args(name: str, sent_emb_dim: int | None = None, n_codebook: int = N_CODEBOOK) -> dict:
     """Tham số truyền cho code gốc (qua scripts/run_rpg.py) để dùng file mang tên ``name``."""
     _check_name(name, allow_reserved=True)
     args = {"sent_emb_model": f"x/{name}"}
     if sent_emb_dim is not None:
         args["sent_emb_dim"] = int(sent_emb_dim)
+    if n_codebook != N_CODEBOOK:
+        args["n_codebook"] = int(n_codebook)
     return args
 
 
@@ -342,9 +344,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if need_name:
             p.add_argument("--name", required=True, help="tên dùng trong sent_emb_model = x/<tên>")
 
-    p_ids = sub.add_parser("ids", help="chế độ (b): ghi semantic ID (.npy, shape (N, 32), mã 0..255)")
+    p_ids = sub.add_parser("ids", help="chế độ (b): ghi semantic ID (.npy, shape (N, n_codebook), mã 0..255)")
     common(p_ids)
     p_ids.add_argument("--npy", required=True)
+    p_ids.add_argument("--n-codebook", type=int, default=N_CODEBOOK,
+                       help=f"số vị trí mã (mặc định {N_CODEBOOK}); khác 32 thì chạy run_rpg.py với --n_codebook cùng giá trị")
     p_ids.add_argument("--overwrite", action="store_true")
 
     p_emb = sub.add_parser("emb", help="chế độ (a): ghi embedding (.npy, shape (N, dim))")
@@ -355,16 +359,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_exp = sub.add_parser("export", help="đọc file .sem_ids (vd. của code gốc) ra .npy theo item_id")
     common(p_exp)
     p_exp.add_argument("--out", required=True)
+    p_exp.add_argument("--n-codebook", type=int, default=N_CODEBOOK, help=f"số vị trí mã (mặc định {N_CODEBOOK})")
 
     args = parser.parse_args(argv)
     if args.cmd == "ids":
         arr = _load_array(args.npy)
         out = write_semantic_ids(arr, args.processed_dir, args.name, overwrite=args.overwrite,
-                                 source=str(args.npy))
+                                 n_codebook=args.n_codebook, source=str(args.npy))
         stats = collision_stats(arr)
         print(f"Đã ghi {out}")
         print(f"  {stats['n_items']:,} item | trùng ID: {stats['n_colliding_items']} item")
-        print(f"  Chạy code gốc với: {run_args(args.name)}")
+        print(f"  Chạy code gốc với: {run_args(args.name, n_codebook=args.n_codebook)}")
     elif args.cmd == "emb":
         arr = _load_array(args.npy)
         out = write_embeddings(arr, args.processed_dir, args.name, overwrite=args.overwrite,
@@ -372,7 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Đã ghi {out}  shape={arr.shape}")
         print(f"  Chạy code gốc với: {run_args(args.name, arr.shape[1])}")
     elif args.cmd == "export":
-        arr = read_semantic_ids(args.processed_dir, args.name)
+        arr = read_semantic_ids(args.processed_dir, args.name, n_codebook=args.n_codebook)
         np.save(args.out, arr.astype(np.int16))
         print(f"Đã xuất {args.out}  shape={arr.shape}  trùng ID: {collision_stats(arr)['n_colliding_items']} item")
     return 0
