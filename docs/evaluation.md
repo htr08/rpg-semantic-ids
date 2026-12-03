@@ -283,11 +283,22 @@ lượt A ghi lúc train vẫn chưa được tách theo trạng thái RNG và m
 
 Lặp lệnh xuất và chấm ở trên cho `main_s42/43/44` và `hyb_s42/43/44`, đặt
 `--run_id <run_gốc>_rankings` cho sáu lượt chính và dùng seed tương ứng. Giữ
-ranking và `metrics.json` dưới `<run_gốc>/test/`. Nếu thực hiện phép thử RNG,
-giữ nguyên checkpoint `hyb_s42` và đổi `--seed` thành 43, 44. Dùng tên run
-và đường dẫn ranking riêng cho hai lượt này.
+ranking và `metrics.json` dưới `<run_gốc>/test/`.
+
+Phép thử RNG giữ nguyên checkpoint `hyb_s42`, chỉ đổi `--seed` thành 43 và 44.
+Mỗi lượt dùng tên run riêng và ghi ranking vào `<run_id>/test/rankings.jsonl`
+dưới `--root`. Script tổng hợp đọc ranking theo đúng vị trí này, không dùng
+đường dẫn ghi trong JSON, nên chạy được từ thư mục bất kỳ.
 
 ```bash
+for SEED in 43 44; do
+  python -m scripts.run_rpg \
+    --root experiments/rpg_ranking_export --seed $SEED --sent_emb_model=x/hyb \
+    --checkpoint experiments/rpg_ranking_export/ckpt/hyb_s42/hyb_s42-run_rpg.py-Nov-26-2026_18-30-6c3d46.pth \
+    --run_id hyb_s42_rng_review_s$SEED \
+    --rankings-output experiments/rpg_ranking_export/hyb_s42_rng_review_s$SEED/test/rankings.jsonl
+done
+
 python -m scripts.summarize_rpg_rankings \
   --root experiments/rpg_ranking_export \
   --rng-export experiments/rpg_ranking_export/results/hyb_s42_rng_review_s43.json \
@@ -295,7 +306,11 @@ python -m scripts.summarize_rpg_rankings \
 ```
 
 Script kiểm tra checksum và ghép sáu JSON lượt gốc, sáu JSON lượt export, ranking
-và kết quả của bộ chấm chung. Các file `main_s42_salvage.json`,
+và kết quả của bộ chấm chung. JSON export thiếu `inference_seed` hoặc
+`test_split_file_sha256` bị từ chối. Ngoại lệ duy nhất là sáu lượt chính, chạy
+trước khi `run_rpg` ghi hai khóa này: chúng thiếu cả hai khóa, được đánh dấu
+`"export_metadata": "legacy"` trong báo cáo, và split test của chúng được đối chiếu
+qua checksum ghi trong `metrics.json` của bộ chấm chung. Các file `main_s42_salvage.json`,
 `main_s43_salvage.json` trong gói A cung cấp lượt đối chiếu bổ sung. Có thể
 bỏ hai cờ `--rng-export` để chỉ tổng hợp sáu lượt chính.
 [Kết quả và checksum](../reports/rpg_ranking_exports.json).
