@@ -2,7 +2,7 @@
 
 Đồ thị kNN có hướng cho biết sản phẩm nào xuất hiện thường xuyên trong danh sách láng giềng. Louvain và modularity đo cấu trúc cộng đồng trên phiên bản vô hướng của cùng đồ thị.
 
-**Kết luận.** Ở phạm vi giải mã k = 200, hubness yếu: skewness bậc vào là 0,365–0,380 qua ba checkpoint (đồ thị ngẫu nhiên cùng bậc ra: 0,040–0,072), và đồ thị đã train phân tán ít hơn đối chứng trọng số token ngẫu nhiên (độ lệch chuẩn 28,14–28,69 so với 32,64–33,00). Ở N₁₀, hubness ở mức vừa (skewness 1,070–1,156, mốc ngẫu nhiên 0,282–0,343). Hub chủ yếu do cấu trúc mã OPQ: hạng bậc vào của đồ thị đã train và đối chứng dùng cùng mã tương quan ρ = 0,577–0,596. Ở k = 200, hub không gắn với độ phổ biến (ρ = 0,001–0,018; 4–5/20 hub thuộc nhóm phổ biến, bằng mức kỳ vọng 4/20). Cộng đồng Louvain yếu (modularity 0,119) và khớp danh mục kém hơn k-means văn bản cùng số nhóm (NMI lá 0,222 so với 0,449).
+**Kết luận.** Ở phạm vi giải mã k = 200, hubness yếu: skewness bậc vào là 0,365–0,380 qua ba checkpoint (đồ thị ngẫu nhiên cùng bậc ra: 0,040–0,072), và đồ thị đã train phân tán ít hơn đối chứng trọng số token ngẫu nhiên (độ lệch chuẩn 28,14–28,69 so với 32,64–33,00). Ở N₁₀, hubness ở mức vừa (skewness 1,070–1,156, mốc ngẫu nhiên 0,282–0,343). Cấu trúc mã OPQ góp phần đáng kể vào hub: hạng bậc vào của đồ thị đã train và đối chứng dùng cùng mã tương quan ρ = 0,577–0,596. Ở k = 200, hub không gắn với độ phổ biến (ρ = 0,001–0,018; 4–5/20 hub thuộc nhóm phổ biến, bằng mức kỳ vọng 4/20). Cộng đồng Louvain yếu (modularity 0,119) và khớp danh mục kém hơn k-means văn bản cùng số nhóm (NMI lá 0,222 so với 0,449).
 
 ## Cách dựng và đối chiếu
 
@@ -49,7 +49,7 @@ Khoảng trong bảng là min–max qua ba seed. Đối chứng đồ thị ng�
 | Louvain, 10 seed | 0,222 ± 0,018 | 0,207 ± 0,017 | 0,221 ± 0,021 | 0,217 ± 0,021 |
 | K-means văn bản, k = 7 | 0,449 | 0,439 | 0,525 | 0,523 |
 
-Ở cùng mức 7 cụm của lượt Louvain seed 42, k-means trên embedding văn bản khớp nhãn danh mục rõ hơn. Mốc k-means dùng quy trình của C (chuẩn hóa L2, PCA 50 chiều, 5 lần khởi tạo) và chỉ chạy một seed (42), nên không có độ lệch chuẩn như dòng Louvain. Độ lệch chuẩn của bảng Louvain chỉ phản ánh thay đổi seed phân cụm trên một checkpoint. [Báo cáo từng lượt Louvain](graph_robustness.json) · [Quy trình k-means của C](../src/clustering.py)
+Ở cùng mức 7 cụm của lượt Louvain seed 42 đã lưu trong `graph_robustness.json`, k-means trên embedding văn bản khớp nhãn danh mục rõ hơn. Mốc k-means dùng quy trình của C (chuẩn hóa L2, PCA 50 chiều, 5 lần khởi tạo) và chỉ chạy một seed (42), nên không có độ lệch chuẩn như dòng Louvain. Độ lệch chuẩn của bảng Louvain chỉ phản ánh thay đổi seed phân cụm trên một checkpoint. [Báo cáo từng lượt Louvain](graph_robustness.json) · [Quy trình k-means của C](../src/clustering.py)
 
 ## Tái lập
 
@@ -67,4 +67,4 @@ python -m scripts.verify_graph_parity --repo /path/RPG_KDD2025 \
   --adjacency experiments/graph_robustness/main_s42.npy --output experiments/graph_robustness/parity_42.json
 ```
 
-Lặp lệnh đối chiếu cho seed 43 và 44, rồi chạy lại lệnh tổng hợp với `--reuse-artifacts` để ghi kết quả parity vào báo cáo JSON. Mỗi adjacency và mỗi lượt Louvain trong `--work-dir` có file `*.inputs.json` ghi SHA-256 của checkpoint, `.sem_ids`, config (và adjacency, seed Louvain). `--reuse-artifacts` từ chối dùng lại khi file này thiếu hoặc lệch đầu vào hiện tại, nên cache dựng trước khi có cơ chế này phải dựng lại. Trong lần kiểm tra này, dựng một adjacency mất khoảng 8–9 giây với bốn luồng PyTorch. Mỗi lượt Louvain mất khoảng 43–90 giây khi chạy hai tiến trình song song trên Windows.
+Lặp lệnh đối chiếu cho seed 43 và 44, rồi chạy lại lệnh tổng hợp với `--reuse-artifacts` để ghi kết quả parity vào báo cáo JSON. Mỗi adjacency và mỗi lượt Louvain trong `--work-dir` có file `*.inputs.json` ghi SHA-256 của checkpoint, `.sem_ids`, config (và adjacency, seed Louvain). `--reuse-artifacts` từ chối dùng lại khi file này thiếu hoặc lệch đầu vào hiện tại, nên cache dựng trước khi có cơ chế này phải dựng lại. Adjacency và Louvain có thể lệch nhẹ giữa các máy và phiên bản PyTorch: chạy lại trên Windows với torch 2.4.1+cpu cho SHA adjacency khác JSON ở cả ba checkpoint, còn Louvain 10 seed cho trung bình 7,7 cộng đồng (báo cáo 7,50), NMI lá 0,225 (0,222) và seed 42 ra 8 cộng đồng thay vì 7. Kết luận không đổi. SHA-256 trong JSON chỉ dùng để truy nguồn lượt chạy đã báo cáo, không phải giá trị phải khớp khi tái lập. Trong lần kiểm tra này, dựng một adjacency mất khoảng 8–9 giây với bốn luồng PyTorch. Mỗi lượt Louvain mất khoảng 43–90 giây khi chạy hai tiến trình song song trên Windows.
