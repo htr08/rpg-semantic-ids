@@ -2,6 +2,7 @@
 import csv
 import json
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -48,7 +49,11 @@ def test_outputs_go_under_root():
     (["--sent_emb_model", "x/pq", "--seed", "43"], "pq_s43"),              # biến thể không đè main_s43
     (["--checkpoint", "/r/ckpt/main_s42/a.pth"], "main_s42_salvage"),
     (["--checkpoint", "/r/ckpt/main_s42/a.pth", "--rankings-output", "/r/rankings.jsonl", "--seed", "43"],
-     "main_s42_rankings_s43"),
+     "main_s42_rankings_s43"),                                             # seed giải mã khác seed train
+    (["--checkpoint", "/r/ckpt/main_s42/a.pth", "--rankings-output", "/r/rankings.jsonl"],
+     "main_s42_rankings"),                                                 # tên scripts.summarize_rpg_rankings đọc
+    (["--checkpoint", "/r/ckpt/hyb_s44/a.pth", "--rankings_output", "/r/rankings.jsonl", "--seed", "44"],
+     "hyb_s44_rankings"),
     (["--sent_emb_model", "x/pq", "--run_id", "custom"], "custom"),
 ])
 def test_default_run_id(argv, expected):
@@ -310,3 +315,95 @@ def test_main_rejects_non_default_codebook_without_adapter(tmp_path, fake_code_g
     with pytest.raises(ValueError, match="adapter"):
         run(tmp_path, "--n_codebook", "24")
     assert fake_code_goc.calls == []
+
+
+# --- Review PR #21 (A): tên run mặc định, bí danh cờ, ID 24 mã, thiết bị CUDA ---
+
+def write_source_result(root, run, seed):
+    path = R.results_path(root, run)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"seed": seed}), encoding="utf-8")
+
+
+@pytest.mark.parametrize("source_seed, seed, expected", [
+    (43, 43, "custom_rankings"),            # seed lấy từ results/<run gốc>.json, không cần hậu tố _s<seed>
+    (43, 42, "custom_rankings_s42"),
+    (None, 42, "custom_rankings_s42"),      # không biết seed train: giữ seed trong tên
+])
+def test_default_export_run_id_uses_seed_of_source_run(tmp_path, source_seed, seed, expected):
+    if source_seed is not None:
+        write_source_result(tmp_path, "custom", source_seed)
+    args = R.parse_args(["--root", str(tmp_path), "--checkpoint", str(tmp_path / "ckpt" / "custom" / "a.pth"),
+                         "--rankings-output", str(tmp_path / "r.jsonl"), "--seed", str(seed)])
+    assert R.default_run_id(args) == expected
+
+
+def test_default_export_run_id_matches_summary_script():
+    from scripts import summarize_rpg_rankings as S
+    for runs in S.RUNS.values():
+        for run in runs:
+            seed = run.rsplit("_s", 1)[1]
+            args = R.parse_args(["--root", "/r", "--checkpoint", f"/r/ckpt/{run}/a.pth",
+                                 "--rankings-output", "/r/x.jsonl", "--seed", seed])
+            # report_run đọc results/<run>_rankings.json
+            assert R.default_run_id(args) == f"{run}_rankings"
+
+
+def test_export_flags_accept_underscore_aliases():
+    dashed = R.parse_args(["--checkpoint", "c", "--rankings-output", "r", "--processed-dir", "p", "--splits-dir", "s"])
+    underscored = R.parse_args(["--checkpoint", "c", "--rankings_output", "r", "--processed_dir", "p", "--splits_dir", "s"])
+    assert vars(dashed) == vars(underscored)
+    assert (underscored.rankings_output, underscored.processed_dir, underscored.splits_dir) == (Path("r"), Path("p"), Path("s"))
+
+
+def fake_export(monkeypatch, output, device_name=None):
+    torch = types.ModuleType("torch")
+    torch.__version__ = "test-version"
+    torch.cuda = types.SimpleNamespace(get_device_name=lambda device: device_name)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+
+    def export(pipeline, processed, path, *, overwrite):
+        path.write_bytes(b'{"user_id": 1, "ranked_items": [2]}\n')
+        return pipeline.run(), 1, 1
+
+    monkeypatch.setattr(rpg_rankings, "run_with_rankings", export)
+
+
+def test_main_exports_rankings_for_24_code_ids(tmp_path, monkeypatch, fake_code_goc, export_inputs):
+    proc = A.processed_dir(tmp_path / "cache")
+    A.write_semantic_ids(np.zeros((3, 24), dtype=int), proc, "text24", n_codebook=24)
+    sem_ids = proc / "text24_OPQ24,IVF1,PQ24x8.sem_ids"
+    output = tmp_path / "rankings.jsonl"
+    fake_export(monkeypatch, output)
+    result = run(tmp_path, *export_inputs.flags, "--sent_emb_model", "x/text24", "--n_codebook", "24",
+                 "--rankings-output", str(output))
+    assert fake_code_goc.calls[-1]["cfg"]["n_codebook"] == 24
+    assert result["ranking_export"]["semantic_ids_sha256"] == preprocessing.sha256_file(sem_ids)
+    assert result["ranking_export"]["semantic_ids_sha256"] != preprocessing.sha256_file(export_inputs.sem_ids)
+
+
+def test_main_export_on_cuda_keeps_gpu_hours_and_device_name(tmp_path, monkeypatch, fake_code_goc, export_inputs):
+    monkeypatch.setattr(fake_code_goc, "__init__", _cuda_init(fake_code_goc.__init__))
+    clock = iter([0.0])  # lần gọi đầu là t0, các lần sau sau 1,5 giờ
+    monkeypatch.setattr(R, "time", types.SimpleNamespace(time=lambda: next(clock, 5400.0), strftime=time.strftime))
+    output = tmp_path / "rankings.jsonl"
+    fake_export(monkeypatch, output, device_name="Fake GPU")
+    result = run(tmp_path, *export_inputs.flags, "--rankings-output", str(output))
+    assert result["gpu_hours"] == 1.5
+    assert (result["ranking_export"]["device"], result["ranking_export"]["gpu"]) == ("cuda:0", "Fake GPU")
+
+
+def _cuda_init(init):
+    def wrapped(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        self.accelerator = types.SimpleNamespace(device=_Device("cuda", "cuda:0"))
+    return wrapped
+
+
+class _Device(types.SimpleNamespace):
+    def __init__(self, kind, text):
+        super().__init__(type=kind)
+        self._text = text
+
+    def __str__(self):
+        return self._text

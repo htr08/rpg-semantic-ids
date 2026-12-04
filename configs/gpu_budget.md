@@ -2,14 +2,12 @@
 
 Người theo dõi: thành viên A. Cập nhật sau mỗi lần train.
 
-Sáu lượt xuất ranking và phép thử seed giải mã cho `hyb_s42` chạy chấm checkpoint
-trên RTX 4060 cục bộ, ngoài ngân sách Colab/Kaggle 45 giờ.
-
 - Thực tế: 1,2–1,6 giờ/lần train RPG trên Colab T4 (trung bình 1,37 giờ qua 3 seed main, 14/11); ước tính ban đầu 3–4 giờ.
 - SASRec-BCE theo S³-Rec hoàn tất 3 seed ngày 20/11 với khoảng 0,54 giờ. Tổng thời gian gồm các lần chạy thử và chạy chính là khoảng 5,98/45 giờ, còn khoảng 39,02 giờ.
 - Kiểm tra adapter ngày 23/11 (chế độ a 0,11 giờ; Cổng 2 1,71 giờ; chấm lại 0,05 giờ) nâng tổng lên khoảng 7,85/45 giờ, còn khoảng 37,15 giờ.
 - RQ1 ngày 24/11 trên Kaggle (PQ bản đầu và ngẫu nhiên, mỗi biến thể 3 seed, 8,66 giờ) nâng tổng lên khoảng 16,51/45 giờ, còn khoảng 28,49 giờ. PQ bản đầu (4,53 giờ) bị bỏ sau review 25/11 (xem `reports/decisions.md`) nhưng giờ GPU vẫn tính.
 - RQ1 ngày 26/11 trên Colab (PQ và RQ, mỗi biến thể 3 seed, 8,54 giờ) nâng tổng lên khoảng 25,05/45 giờ, còn khoảng 19,95 giờ. RQ1 đã đủ 4 biến thể × 3 seed.
+- 27/11 và 01/12: 6 lượt xuất ranking (`main`, `hyb` × 3 seed, 27/11) và 2 lượt thử seed giải mã của `hyb_s42` (seed 43, 44, 01/12) chấm checkpoint trên RTX 4060 cục bộ, tổng khoảng 0,63 giờ, không tính vào ngân sách 45 giờ.
 - Nền tảng: Google Colab (chính) + Kaggle (dự phòng, chạy song song từ Tuần 3). Mọi output ghi vào Drive `MyDrive/rpg/`.
 - Ngân sách trần: 45 giờ GPU. Đã dùng khoảng 39,26 giờ (01/12, 87%): RQ1 và nâng cấp chính đã đủ 3 seed, cộng 1 lần kiểm tra nền tảng (`random_colab_s42`, 1,43 giờ) và 6 lần kiểm soát (`hybshuf_s42–44`, 4,10 giờ; `text24_s42–44`, 3,16 giờ). Còn khoảng 5,7 giờ; đóng băng thí nghiệm 5/12.
 - Đã vượt ngưỡng cảnh báo 80% (36 giờ) của kế hoạch 1.3 ngày 30/11. Danh sách cắt giảm: mục 1 (encoder mới) không làm; mục 2 (biến thể RQ) và mục 4 (seed nâng cấp chính) không cần cắt vì đã train xong trước khi chạm ngưỡng; mục 3 (Louvain) chạy trên CPU nên không tốn GPU. Sau đó chỉ chạy thêm control `text24` (3 seed, 3,16 giờ, review PR #20); phần GPU còn lại dành cho suy luận lại từ checkpoint cho phân tích cold-start, không train thêm.
