@@ -1,0 +1,17 @@
+{
+  "run_id": "hyb_s42",
+  "seed": 42,
+  "gpu_hours": 1.43,
+  "best_epoch": 67,
+  "best_val_ndcg10": 0.05918801948428154,
+  "test": {
+    "ndcg@5": 0.037597473710775375,
+    "ndcg@10": 0.04590548574924469,
+    "recall@5": 0.05464383214712143,
+    "recall@10": 0.0803559422492981,
+    "n_visited_items": 5783.42529296875
+  },
+  "sent_emb_model": "x/hyb",
+  "checkpoint": "/content/drive/MyDrive/rpg/ckpt/hyb_s42/hyb_s42-run_rpg.py-Nov-26-2026_18-30-6c3d46.pth",
+  "finished_at": "2026-11-26 19:56"
+}

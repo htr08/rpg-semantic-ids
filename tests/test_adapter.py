@@ -65,6 +65,7 @@ def test_file_names_follow_basename_of_sent_emb_model(tmp_path):
 def test_run_args():
     assert A.run_args("pq") == {"sent_emb_model": "x/pq"}
     assert A.run_args("behav_a05", 1024) == {"sent_emb_model": "x/behav_a05", "sent_emb_dim": 1024}
+    assert A.run_args("text24", n_codebook=24) == {"sent_emb_model": "x/text24", "n_codebook": 24}
 
 
 # --- Thứ tự item ---

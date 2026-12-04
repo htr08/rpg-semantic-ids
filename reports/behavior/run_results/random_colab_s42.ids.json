@@ -1,0 +1,9 @@
+{
+  "run_id": "random_colab_s42",
+  "variant": "random",
+  "file": "random_OPQ32,IVF1,PQ32x8.sem_ids",
+  "sha256": "4966221292c6317e6b76b6d2686694932e13a0107617e1ea2b5cf0ba0381e8aa",
+  "who": "A",
+  "gpu": "Tesla T4, 15360 MiB",
+  "finished_at": "2026-11-29 17:51"
+}
