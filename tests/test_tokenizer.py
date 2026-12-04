@@ -1,7 +1,7 @@
 """Unit test cho src/tokenizer.py (PQ, OPQ kiểm tra, RQ, token ngẫu nhiên).
 
-CI không cài faiss: test PQ/OPQ bằng FAISS tự bỏ qua, RQ dùng backend sklearn. Trên Kaggle/Colab có faiss
-nên mọi test đều chạy; notebook còn kiểm tra ``opq_ids`` tái tạo đúng semantic ID của code gốc trên dữ liệu thật.
+Không có faiss thì test PQ/OPQ bằng FAISS tự bỏ qua, RQ dùng backend sklearn. CI (requirements-ci.txt) và Kaggle/Colab
+có faiss nên mọi test đều chạy; notebook còn kiểm tra ``opq_ids`` tái tạo đúng semantic ID của code gốc trên dữ liệu thật.
 """
 import json
 
