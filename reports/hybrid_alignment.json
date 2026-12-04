@@ -12,6 +12,7 @@
       "n_pairs_used": 200,
       "n_items_in_pairs": 84,
       "count_min": 12,
+      "lift_min": 425.4554102259215,
       "variants": {
         "opq": {
           "n_pairs": 200,
@@ -317,6 +318,8 @@
       "n_pairs_used": 200,
       "n_items_in_pairs": 109,
       "count_min": 23,
+      "lift_min": 130.25044802867384,
+      "n_pairs_shared_with_previous": 14,
       "variants": {
         "opq": {
           "n_pairs": 200,
@@ -622,6 +625,8 @@
       "n_pairs_used": 102,
       "n_items_in_pairs": 66,
       "count_min": 45,
+      "lift_min": 13.599021746315024,
+      "n_pairs_shared_with_previous": 17,
       "variants": {
         "opq": {
           "n_pairs": 102,

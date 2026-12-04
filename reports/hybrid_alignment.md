@@ -6,7 +6,7 @@ Khối hành vi của `hyb` sinh từ SVD của ma trận đồng xuất hiện 
 
 ## min_support = 0.0005
 
-200 cặp dùng / 7015 có sẵn, 84 item, count nhỏ nhất 12.
+200 cặp dùng / 7015 có sẵn, 84 item, count nhỏ nhất 12, lift nhỏ nhất 425.
 
 | Biến thể | Vị trí | t | Trung bình token chung: luật / ngẫu nhiên / hoán vị | Tỉ lệ ≥ 1: luật / ngẫu nhiên | Tỉ lệ ≥ t: luật / ngẫu nhiên / hoán vị | p trung bình | p tỉ lệ ≥ t |
 |---|---:|---:|---|---|---|---:|---:|
@@ -28,7 +28,7 @@ Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ b
 
 ## min_support = 0.001
 
-200 cặp dùng / 1423 có sẵn, 109 item, count nhỏ nhất 23.
+200 cặp dùng / 1423 có sẵn, 109 item, count nhỏ nhất 23, lift nhỏ nhất 130, trùng 14 cặp với mức min_support liền trước.
 
 | Biến thể | Vị trí | t | Trung bình token chung: luật / ngẫu nhiên / hoán vị | Tỉ lệ ≥ 1: luật / ngẫu nhiên | Tỉ lệ ≥ t: luật / ngẫu nhiên / hoán vị | p trung bình | p tỉ lệ ≥ t |
 |---|---:|---:|---|---|---|---:|---:|
@@ -50,7 +50,7 @@ Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ b
 
 ## min_support = 0.002
 
-102 cặp dùng / 102 có sẵn, 66 item, count nhỏ nhất 45.
+102 cặp dùng / 102 có sẵn, 66 item, count nhỏ nhất 45, lift nhỏ nhất 14, trùng 17 cặp với mức min_support liền trước.
 
 | Biến thể | Vị trí | t | Trung bình token chung: luật / ngẫu nhiên / hoán vị | Tỉ lệ ≥ 1: luật / ngẫu nhiên | Tỉ lệ ≥ t: luật / ngẫu nhiên / hoán vị | p trung bình | p tỉ lệ ≥ t |
 |---|---:|---:|---|---|---|---:|---:|

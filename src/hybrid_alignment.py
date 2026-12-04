@@ -80,7 +80,7 @@ def variant_alignment(ids, pairs, n_null, n_perm, seed):
 
 def run_hybrid_alignment(variants, matrix, supports, min_confidence, top_n, n_null, n_perm, seed):
     """Một mức min_support → cùng bộ cặp luật cho mọi biến thể."""
-    levels = []
+    levels, previous = [], None
     for support in supports:
         rules, n_available = select_top_pairs(matrix, support, min_confidence, top_n)
         level = {"min_support": support, "min_confidence": min_confidence, "top_n": top_n,
@@ -89,6 +89,11 @@ def run_hybrid_alignment(variants, matrix, supports, min_confidence, top_n, n_nu
             pairs = rule_pairs(rules)
             level["n_items_in_pairs"] = int(len(np.unique(pairs)))
             level["count_min"] = int(rules["count"].min())
+            level["lift_min"] = float(rules["lift"].min())
+            current = {frozenset(map(int, pair)) for pair in pairs}
+            if previous is not None:
+                level["n_pairs_shared_with_previous"] = len(current & previous)
+            previous = current
             level["variants"] = {name: variant_alignment(ids, pairs, n_null, n_perm, seed)
                                  for name, ids in variants.items()}
         levels.append(level)
@@ -130,9 +135,13 @@ def format_markdown(result):
         if "variants" not in level:
             lines += ["Không có luật nào thỏa ngưỡng.", ""]
             continue
+        shared = level.get("n_pairs_shared_with_previous")
+        overlap = "" if shared is None else f", trùng {shared} cặp với mức min_support liền trước"
+        lift = f", lift nhỏ nhất {level['lift_min']:.0f}" if "lift_min" in level else ""
         lines += [
             f"{level['n_pairs_used']} cặp dùng / {level['n_unique_pairs_available']} có sẵn, "
-            f"{level['n_items_in_pairs']} item, count nhỏ nhất {level['count_min']}.",
+            f"{level['n_items_in_pairs']} item, count nhỏ nhất {level['count_min']}"
+            f"{lift}{overlap}.",
             "",
             "| Biến thể | Vị trí | t | Trung bình token chung: luật / ngẫu nhiên / hoán vị | Tỉ lệ ≥ 1: luật / ngẫu nhiên "
             "| Tỉ lệ ≥ t: luật / ngẫu nhiên / hoán vị | p trung bình | p tỉ lệ ≥ t |",
