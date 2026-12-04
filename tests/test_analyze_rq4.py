@@ -9,7 +9,8 @@ from sklearn.exceptions import ConvergenceWarning
 
 from scripts.analyze_rq4 import (
     METRICS, analyze, compare_training_seeds, exposure, graph_indegree, group_scores,
-    cold_start_by_model, format_p_value, load_model, reference_graph, segment_users,
+    cold_start_by_model, compare_in_group, format_p_value, load_model, reference_graph, seed_spread,
+    segment_users, unseen_exposure,
 )
 from src.evaluate import build_evaluation_context, main as evaluate
 from src.preprocessing import sha256_file, write_json, write_jsonl
@@ -183,6 +184,12 @@ def test_analyze_uses_shared_scorer_and_checks_reference_graph(tmp_path):
     assert sum(g["users"] for g in report["segmentation"]["groups"]) == 3
     assert report["paired_t_test"]["comparisons"]["other"]["mean_difference"] == pytest.approx(-2 / 3)
     assert report["hub_exposure"]["indegree_sum"] == 22
+    # OPQ: item đã xem ở top-10 là 1 (user 1), 2–3 (user 2), 2–5 (user 3) -> 7/30 vị trí; còn lại phủ item 1–11.
+    opq = report["models"]["opq"]
+    assert opq["runs"]["42"]["seen_items_in_top_10"] == {"seen_slot_share@10": pytest.approx(7 / 30),
+                                                         "users_with_seen_item_in_top_10": 3}
+    assert opq["metrics"]["coverage@10_unseen"]["mean"] == pytest.approx(11 / 12)
+    assert cold[0]["ndcg@10_seed_range"] == {}
     # Đổi một cạnh làm lệch bậc vào của hub: bị từ chối.
     changed = adjacency.copy()
     changed[2, 1] = 4
@@ -228,3 +235,24 @@ def test_cold_start_adds_group_above_last_threshold():
     last = groups[-1]
     assert (last["min"], last["max"], last["users"]) == (21, None, 2)
     assert last["ndcg@10"] == {"a": pytest.approx(0.5), "b": 0.0}
+
+
+def test_unseen_exposure_drops_seen_slots_without_refilling():
+    split = {1: {"target": 9, "seen_item_ids": [1, 2]}, 2: {"target": 9, "seen_item_ids": [3]}}
+    rankings = {1: [1, 2, 3, 4], 2: [3, 5, 6, 7]}
+    result = unseen_exposure(rankings, split, head_items={3, 5}, n_items=10, k=4)
+    # Chưa xem: user 1 -> 3, 4 (long-tail 1/2); user 2 -> 5, 6, 7 (long-tail 2/3).
+    assert result["coverage@10_unseen"] == pytest.approx(5 / 10)
+    assert result["long_tail_ratio@10_unseen"] == pytest.approx((1 / 2 + 2 / 3) / 2)
+    assert result["seen_slot_share@10"] == pytest.approx(3 / 8)
+    assert result["users_with_seen_item_in_top_10"] == 2
+
+
+def test_group_seed_range_and_paired_comparison():
+    mask = np.array([True, True, False])
+    runs = [np.array([0.2, 0.4, 1.0]), np.array([0.0, 0.2, 1.0]), np.array([0.4, 0.6, 0.0])]
+    assert seed_spread(runs, mask) == pytest.approx([0.1, 0.5])
+    assert seed_spread(runs[:1], mask) is None
+    left, right = {1: 0.5, 2: 0.3, 3: 0.0}, {1: 0.1, 2: 0.2, 3: 1.0}
+    result = compare_in_group(mask, [1, 2, 3], left, right)
+    assert result["users"] == 2 and result["mean_difference"] == pytest.approx(0.25)

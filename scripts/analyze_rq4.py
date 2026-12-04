@@ -24,6 +24,9 @@ METRICS = (
     "coverage@10", "long_tail_ratio@10", "category_diversity@10",
 )
 SEED_METRICS = ("ndcg@10", "recall@10", "coverage@10", "long_tail_ratio@10")
+# Không nhãn test nào là item đã xem, nên item đã xem trong top-10 luôn là lượt trượt.
+# Hai độ đo dưới đây chỉ tính trên các vị trí top-10 là item chưa xem (không bù item mới).
+UNSEEN_METRICS = ("coverage@10_unseen", "long_tail_ratio@10_unseen")
 
 
 def load_model(runs, user_ids, inputs, *, artifacts_root=ROOT):
@@ -131,6 +134,62 @@ def cold_start_by_model(users, scores, split, train_counts):
     return {**shared, "groups": groups}
 
 
+def unseen_exposure(rankings, split, head_items, n_items, k=10):
+    """Coverage và long-tail chỉ trên item chưa xem trong top-k, kèm tỉ lệ vị trí là item đã xem."""
+    recommended, ratios, seen_slots, slots, users_with_seen = set(), [], 0, 0, 0
+    for user in sorted(split):
+        seen = set(split[user]["seen_item_ids"])
+        top = rankings[user][:k]
+        unseen = [item for item in top if item not in seen]
+        slots += len(top)
+        seen_slots += len(top) - len(unseen)
+        users_with_seen += len(unseen) < len(top)
+        recommended.update(unseen)
+        if unseen:
+            ratios.append(sum(item not in head_items for item in unseen) / len(unseen))
+    return {
+        "coverage@10_unseen": len(recommended) / n_items,
+        "long_tail_ratio@10_unseen": float(np.mean(ratios)) if ratios else None,
+        "seen_slot_share@10": seen_slots / slots if slots else None,
+        "users_with_seen_item_in_top_10": int(users_with_seen),
+    }
+
+
+def add_unseen_metrics(model, split, head_items, n_items, *, artifacts_root=ROOT):
+    """Thêm độ đo trên item chưa xem vào từng lượt chạy và vào bảng tổng hợp của mô hình."""
+    for run in model["runs"].values():
+        rankings = load_rankings(artifacts_root / run["directory"] / "rankings.jsonl")
+        if rankings.keys() != split.keys():
+            raise ValueError(f"{run['directory']}: ranking không khớp user test")
+        extra = unseen_exposure(rankings, split, head_items, n_items)
+        run["metrics"].update({key: extra[key] for key in UNSEEN_METRICS})
+        run["seen_items_in_top_10"] = {
+            key: extra[key] for key in ("seen_slot_share@10", "users_with_seen_item_in_top_10")
+        }
+    runs = list(model["runs"].values())
+    for key in UNSEEN_METRICS:
+        values = [run["metrics"][key] for run in runs]
+        model["metrics"][key] = {"mean": mean(values), "sample_std": stdev(values) if len(values) > 1 else None}
+    shares = [run["seen_items_in_top_10"]["seen_slot_share@10"] for run in runs]
+    model["metrics"]["seen_slot_share@10"] = {
+        "mean": mean(shares), "sample_std": stdev(shares) if len(shares) > 1 else None,
+    }
+
+
+def seed_spread(run_scores, mask):
+    """Min–max theo seed của NDCG@10 trung bình trong nhóm (None nếu mô hình chỉ có một lượt)."""
+    if len(run_scores) < 2:
+        return None
+    values = [float(scores[mask].mean()) for scores in run_scores]
+    return [min(values), max(values)]
+
+
+def compare_in_group(mask, users, left, right):
+    """Paired t-test theo user trong nhóm, trên điểm trung bình seed."""
+    selected = [user for user, keep in zip(users, mask, strict=True) if keep]
+    return paired_t_test({u: left[u] for u in selected}, {u: right[u] for u in selected})
+
+
 def compare_training_seeds(models, comparison, reference):
     """Welch hai phía với một quan sát cho mỗi lần train, giữ cố định bộ ID mỗi mô hình."""
     left = models[comparison]["runs"].values()
@@ -138,7 +197,8 @@ def compare_training_seeds(models, comparison, reference):
     if min(len(left), len(right)) < 2:
         raise ValueError("Kiểm định theo seed cần ít nhất hai lần train cho mỗi mô hình")
     results = {}
-    for metric in SEED_METRICS:
+    extra = [key for key in UNSEEN_METRICS if all(key in run["metrics"] for run in (*left, *right))]
+    for metric in (*SEED_METRICS, *extra):
         a = [run["metrics"][metric] for run in left]
         b = [run["metrics"][metric] for run in right]
         statistic = p_value = None
@@ -239,15 +299,35 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
         raise ValueError("Tập user train và test không khớp")
     groups, profiles, method = segment_users([row["item_ids"] for row in train], context, **config["segments"])
 
-    model_reports, user_scores = {}, {}
+    n_items = len(context.catalog)
+    model_reports, user_scores, run_scores = {}, {}, {}
     for name, spec in config["models"].items():
         model, scores = load_model(spec["runs"], users, inputs, artifacts_root=artifacts_root)
+        add_unseen_metrics(model, split, context.head_items, n_items, artifacts_root=artifacts_root)
         model_reports[name] = {"label": spec["label"], **model}
         user_scores[name] = scores
+        per_run = [load_scores([artifacts_root / path], None)[0] for path in spec["runs"].values()]
+        run_scores[name] = [np.array([values[user] for user in users]) for values in per_run]
     scores = {name: np.array([values[user] for user in users]) for name, values in user_scores.items()}
-    segments = [{**profile, **group_scores(mask, scores)} for profile, mask in zip(profiles, groups, strict=True)]
-    cold_start = cold_start_by_model(users, scores, split, context.train_counts)
     reference = config["reference_model"]
+    comparison = config.get("seed_comparison_model")
+
+    def annotate(group, mask):
+        """Khoảng theo seed và (nếu có) so sánh mô hình đối chiếu với mô hình tham chiếu trong nhóm."""
+        spread = {name: seed_spread(values, mask) for name, values in run_scores.items()}
+        group["ndcg@10_seed_range"] = {name: value for name, value in spread.items() if value is not None}
+        if comparison and group["users"] >= 2:
+            group[f"{comparison}_vs_{reference}"] = compare_in_group(
+                mask, users, user_scores[comparison], user_scores[reference])
+        return group
+
+    segments = [annotate({**profile, **group_scores(mask, scores)}, mask)
+                for profile, mask in zip(profiles, groups, strict=True)]
+    cold_start = cold_start_by_model(users, scores, split, context.train_counts)
+    frequencies = np.array([context.train_counts[split[user]["target"]] for user in users])
+    for group in cold_start["groups"]:
+        upper = np.inf if group["max"] is None else group["max"]
+        annotate(group, (frequencies >= group["min"]) & (frequencies <= upper))
     paired = {
         name: paired_t_test(values, user_scores[reference])
         for name, values in user_scores.items() if name != reference
@@ -255,7 +335,6 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
 
     graph = config["hub_exposure"]
     adjacency_path = artifacts_root / graph["adjacency"]
-    n_items = len(context.catalog)
     indegree = graph_indegree(np.load(adjacency_path, allow_pickle=False), n_items)
     check_reference_graph(indegree, graph["reference"])
     hubs = top_hubs(indegree)
