@@ -377,7 +377,7 @@ Hàng đồ thị gốc là một checkpoint seed 42 (NDCG@10 0,03986; Coverage@
 
 ## 7. RQ4 – Coverage, long-tail, cold-start và phân khúc người dùng
 
-Mục này đánh giá bằng Recall, NDCG, coverage, long-tail, kiểm định t ghép cặp theo user và phân khúc người dùng bằng k-means (bài giảng "Recommender systems", "Phân cụm ứng dụng"). Mọi mô hình dùng bộ chấm chung, giữ item đã xem; SASRec-BCE và RPG lấy trung bình 3 seed. Nguồn: `rq4_analysis.md` (PR #22, chưa merge); riêng ItemKNN chọn trên validation lấy từ `arrec_vs_itemknn.md`.
+Mục này đánh giá bằng Recall, NDCG, coverage, long-tail, kiểm định t ghép cặp theo user và phân khúc người dùng bằng k-means (bài giảng "Recommender systems", "Phân cụm ứng dụng"). Mọi mô hình dùng bộ chấm chung, giữ item đã xem; SASRec-BCE và RPG lấy trung bình 3 seed. Nguồn: `rq4_analysis.md` (PR #22, chưa merge); riêng ItemKNN chọn trên validation lấy từ `arrec_vs_itemknn.md` và `arrec_vs_itemknn.json`.
 
 ItemKNN có hai bản như mục 5.1. Bản mặc định (k = 100, shrink = 0) là baseline đã log và là bản PR #22 dùng; shrink = 0 không phạt độ tương đồng tính trên ít user, nên bản này đưa nhiều item hiếm vào top-10 và được đặt cạnh bản chọn trên validation (k = 20, shrink = 100).
 
