@@ -244,21 +244,6 @@ python -m src.clustering_compare
 
 Repo chưa có script tạo lại các file này (`scripts/build_semantic_ids.py` mới là khung rỗng) và chưa có liên kết tải cố định; cần nhận gói từ nhóm A. Lệnh so sánh Ward, k-means (mẫu 5.000 item, k = 64/256/1024) và DBSCAN cosine (toàn bộ item, MinPts 5/10/20, eps theo điểm gãy và phân vị của đường k-distance, PCA 50 và 20 chiều). Cấu hình có eps xấp xỉ 0 (từ MinPts item trùng embedding) hoặc đường k-distance phẳng bị bỏ qua riêng và ghi lý do, các cấu hình còn lại vẫn chạy. Khi `data/processed/semantic_ids.npy` tồn tại (hoặc truyền `--semantic-ids`), mỗi dòng thêm ARI với token đầu và số token chung của cặp cùng cụm / khác cụm / mọi cặp, kèm hình PCA 2 chiều tô theo cụm k-means và token đầu; k-means chạy thêm trên 768 chiều (bỏ bằng `--no-full-dim`; chiếm phần lớn thời gian chạy, khoảng 7 phút trên CPU). Kết quả: [reports/clustering_hier_dbscan.md](reports/clustering_hier_dbscan.md), [reports/clustering_hier_dbscan.json](reports/clustering_hier_dbscan.json), [reports/figures/dbscan_kdistance.png](reports/figures/dbscan_kdistance.png), [reports/figures/embedding_map_clusters_tokens.png](reports/figures/embedding_map_clusters_tokens.png).
 
-## Đối chiếu luật và k-means với semantic ID (phần C)
-
-```powershell
-.\venv\Scripts\python.exe -m src.semantic_alignment
-```
-
-Điều kiện đầu vào (không commit `data/processed/*`): `data/processed/semantic_ids.npy` (12.101 × 32, giá trị 0–255) và
-`data/processed/item_embeddings.npy` (12.101 × 768) do A tạo, hàng j ứng với `item_id` j + 1 (quy ước ở
-[docs/data_contract.md](docs/data_contract.md) và [reports/decisions.md](reports/decisions.md), dòng 15/11); `interactions.csv`, `items.jsonl`
-và `id_mapping.json` do pipeline dữ liệu tạo; `data/splits/leave_last_out.csv` có trong repo. Lệnh dừng nếu số hàng hai file `.npy` khác số item của
-`id_mapping.json` hoặc `items.jsonl` không khớp mapping. File `.npy` không chứa asin nên thứ tự hàng không kiểm được từ nội dung. Truyền `--asin-sem-ids <file .sem_ids>` (định dạng `{asin: [32 mã]}` của cache code gốc RPG, ví dụ `sentence-t5-base_OPQ32,IVF1,PQ32x8.sem_ids`) để lệnh đối chiếu từng hàng
-semantic ID theo `id_mapping.json` và dừng nếu lệch; embedding không có cách kiểm tương tự. Báo cáo ghi kết quả kiểm và SHA-256 của các file đầu vào (mục "Đầu vào"). Lệnh chỉ dùng phần train để sinh luật (luật một item ⇒ một item, ba mức `min_support`, `min_confidence` 0,1),
-lấy 200 cặp có lift cao nhất, đếm số vị trí token trùng nhau của mỗi cặp rồi so với cặp ngẫu nhiên; đồng thời tính ARI giữa k-means (PCA 50 chiều, k = 256, seed 42–44)
-và token OPQ. Với cặp cùng thương hiệu, đối chứng hoán vị chỉ dùng item đủ `min_count` và hoán vị trong từng (brand, nhóm tần suất train) để không nhầm tần suất với tín hiệu mua kèm. Kết quả: [reports/semantic_alignment.md](reports/semantic_alignment.md), [reports/semantic_alignment.json](reports/semantic_alignment.json).
-
 ## Luật cấp nhóm và embedding đồng xuất hiện (phần C)
 
 ```bash
@@ -291,6 +276,14 @@ semantic ID theo `id_mapping.json` và dừng nếu lệch; embedding không có
 lấy 200 cặp có lift cao nhất, đếm số vị trí token trùng nhau của mỗi cặp rồi so với cặp ngẫu nhiên; đồng thời tính ARI giữa k-means (PCA 50 chiều, k = 256, seed 42–44)
 và token OPQ. Với cặp cùng thương hiệu, đối chứng hoán vị chỉ dùng item đủ `min_count` và hoán vị trong từng (brand, nhóm tần suất train) để không nhầm tần suất với tín hiệu mua kèm. Kết quả: [reports/semantic_alignment.md](reports/semantic_alignment.md), [reports/semantic_alignment.json](reports/semantic_alignment.json).
 
+## Hình cho mục RQ2 (phần C)
+
+```powershell
+.\venv\Scripts\python.exe -m src.rq2_figures
+```
+
+Vẽ `reports/figures/rq2_rules_vs_tokens.png` từ `reports/semantic_alignment.json` và `reports/figures/rq2_order_prediction.png` từ `reports/sequence_order.json` (cả hai file JSON do `src.semantic_alignment` và `src.sequence_order` sinh; không tính lại số liệu).
+
 ## Kiểm thử
 
 ```bash
@@ -306,11 +299,3 @@ pytest
 - Không commit dữ liệu thô, embedding, checkpoint.
 
 Chi tiết: mục 8 của [docs/project_plan.md](docs/project_plan.md).
-
-## Hình cho mục RQ2 (phần C)
-
-```powershell
-.\venv\Scripts\python.exe -m src.rq2_figures
-```
-
-Vẽ `reports/figures/rq2_rules_vs_tokens.png` từ `reports/semantic_alignment.json` và `reports/figures/rq2_order_prediction.png` từ `reports/sequence_order.json` (cả hai file JSON do `src.semantic_alignment` và `src.sequence_order` sinh; không tính lại số liệu).
