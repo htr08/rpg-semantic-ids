@@ -1,0 +1,1318 @@
+{
+  "n_sequences": 22363,
+  "n_items": 12101,
+  "n_validation_users": 22363,
+  "min_counts": [
+    12,
+    23,
+    45
+  ],
+  "direction": {
+    "mọi user": {
+      "theo chuỗi": {
+        "12": {
+          "n_pairs": 7070,
+          "median_dominant_share": 1.0,
+          "share_ge_threshold": 0.747100424328147,
+          "expected_if_random": 0.01693827090349497,
+          "significant_bh": 5506,
+          "significant_fraction": 0.7787835926449788,
+          "gap_unknown_pairs": 569,
+          "significant_follow_item_time": 0.9562072336265884,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 2288,
+              "share_ge_threshold": 0.46678321678321677,
+              "expected_if_random": 0.013514021506802604,
+              "significant": 1248,
+              "significant_follow_item_time": 0.8798076923076923
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 1579,
+              "share_ge_threshold": 0.8492716909436352,
+              "expected_if_random": 0.016003227593244466,
+              "significant": 1363,
+              "significant_follow_item_time": 0.9765223771093177
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 2213,
+              "share_ge_threshold": 0.9349299593312246,
+              "expected_if_random": 0.01889939293243007,
+              "significant": 2085,
+              "significant_follow_item_time": 0.9822541966426859
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 421,
+              "share_ge_threshold": 0.995249406175772,
+              "expected_if_random": 0.024725536587968857,
+              "significant": 419,
+              "significant_follow_item_time": 0.9880668257756563
+            }
+          ]
+        },
+        "23": {
+          "n_pairs": 1423,
+          "median_dominant_share": 0.8888888888888888,
+          "share_ge_threshold": 0.623330990864371,
+          "expected_if_random": 0.0014573098307233614,
+          "significant_bh": 1050,
+          "significant_fraction": 0.7378777231201686,
+          "gap_unknown_pairs": 57,
+          "significant_follow_item_time": 0.8950495049504951,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 720,
+              "share_ge_threshold": 0.41388888888888886,
+              "expected_if_random": 0.0012970991562512267,
+              "significant": 433,
+              "significant_follow_item_time": 0.8175519630484989
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 336,
+              "share_ge_threshold": 0.8630952380952381,
+              "expected_if_random": 0.0014958551809593763,
+              "significant": 302,
+              "significant_follow_item_time": 0.9801324503311258
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 302,
+              "share_ge_threshold": 0.847682119205298,
+              "expected_if_random": 0.0017317304664904074,
+              "significant": 267,
+              "significant_follow_item_time": 0.9250936329588015
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 8,
+              "share_ge_threshold": 1.0,
+              "expected_if_random": 0.0028706062585115433,
+              "significant": 8,
+              "significant_follow_item_time": 0.875
+            }
+          ]
+        },
+        "45": {
+          "n_pairs": 102,
+          "median_dominant_share": 0.8573500967117988,
+          "share_ge_threshold": 0.6176470588235294,
+          "expected_if_random": 1.6450167385312862e-05,
+          "significant_bh": 86,
+          "significant_fraction": 0.8431372549019608,
+          "gap_unknown_pairs": 0,
+          "significant_follow_item_time": 0.7906976744186046,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 78,
+              "share_ge_threshold": 0.5384615384615384,
+              "expected_if_random": 1.6669909039627124e-05,
+              "significant": 64,
+              "significant_follow_item_time": 0.78125
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 15,
+              "share_ge_threshold": 0.8666666666666667,
+              "expected_if_random": 1.7375077808486246e-05,
+              "significant": 14,
+              "significant_follow_item_time": 1.0
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 9,
+              "share_ge_threshold": 0.8888888888888888,
+              "expected_if_random": 1.3004222342633604e-05,
+              "significant": 8,
+              "significant_follow_item_time": 0.5
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            }
+          ]
+        }
+      },
+      "chặt": {
+        "12": {
+          "n_pairs": 6171,
+          "median_dominant_share": 1.0,
+          "share_ge_threshold": 0.7775076972937935,
+          "expected_if_random": 0.018121813716171782,
+          "significant_bh": 4889,
+          "significant_fraction": 0.7922540917193324,
+          "gap_unknown_pairs": 294,
+          "significant_follow_item_time": 0.9786643908683593,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 1942,
+              "share_ge_threshold": 0.47167868177136973,
+              "expected_if_random": 0.015501451202967646,
+              "significant": 987,
+              "significant_follow_item_time": 0.9240121580547113
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 1430,
+              "share_ge_threshold": 0.8804195804195805,
+              "expected_if_random": 0.016317999804568842,
+              "significant": 1271,
+              "significant_follow_item_time": 0.99213217938631
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 2089,
+              "share_ge_threshold": 0.9602680708472954,
+              "expected_if_random": 0.01962815711741434,
+              "significant": 2013,
+              "significant_follow_item_time": 0.9940387481371088
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 416,
+              "share_ge_threshold": 1.0,
+              "expected_if_random": 0.02484165637109142,
+              "significant": 416,
+              "significant_follow_item_time": 0.9927884615384616
+            }
+          ]
+        },
+        "23": {
+          "n_pairs": 968,
+          "median_dominant_share": 0.9615384615384616,
+          "share_ge_threshold": 0.743801652892562,
+          "expected_if_random": 0.001618129708651435,
+          "significant_bh": 776,
+          "significant_fraction": 0.8016528925619835,
+          "gap_unknown_pairs": 8,
+          "significant_follow_item_time": 0.9583875162548765,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 432,
+              "share_ge_threshold": 0.4930555555555556,
+              "expected_if_random": 0.0014954977803826972,
+              "significant": 262,
+              "significant_follow_item_time": 0.8931297709923665
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 289,
+              "share_ge_threshold": 0.9273356401384083,
+              "expected_if_random": 0.001526674307582544,
+              "significant": 273,
+              "significant_follow_item_time": 0.9926739926739927
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 232,
+              "share_ge_threshold": 0.9698275862068966,
+              "expected_if_random": 0.0019176279413357109,
+              "significant": 227,
+              "significant_follow_item_time": 0.9911894273127754
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 7,
+              "share_ge_threshold": 1.0,
+              "expected_if_random": 0.0027132992233548847,
+              "significant": 7,
+              "significant_follow_item_time": 1.0
+            }
+          ]
+        },
+        "45": {
+          "n_pairs": 40,
+          "median_dominant_share": 0.9514619883040936,
+          "share_ge_threshold": 0.725,
+          "expected_if_random": 1.8769908549720866e-05,
+          "significant_bh": 34,
+          "significant_fraction": 0.85,
+          "gap_unknown_pairs": 0,
+          "significant_follow_item_time": 0.9117647058823529,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 28,
+              "share_ge_threshold": 0.6428571428571429,
+              "expected_if_random": 1.956936394782764e-05,
+              "significant": 23,
+              "significant_follow_item_time": 0.8695652173913043
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 12,
+              "share_ge_threshold": 0.9166666666666666,
+              "expected_if_random": 1.6904512620805057e-05,
+              "significant": 11,
+              "significant_follow_item_time": 1.0
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            }
+          ]
+        }
+      }
+    },
+    "người dùng nhẹ": {
+      "theo chuỗi": {
+        "12": {
+          "n_pairs": 368,
+          "median_dominant_share": 0.8501683501683501,
+          "share_ge_threshold": 0.6222826086956522,
+          "expected_if_random": 0.014992899259869408,
+          "significant_bh": 232,
+          "significant_fraction": 0.6304347826086957,
+          "gap_unknown_pairs": 12,
+          "significant_follow_item_time": 0.7873303167420814,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 190,
+              "share_ge_threshold": 0.5631578947368421,
+              "expected_if_random": 0.013313703272314506,
+              "significant": 110,
+              "significant_follow_item_time": 0.8454545454545455
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 88,
+              "share_ge_threshold": 0.6363636363636364,
+              "expected_if_random": 0.015951615512348263,
+              "significant": 56,
+              "significant_follow_item_time": 0.8035714285714286
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 74,
+              "share_ge_threshold": 0.7027027027027027,
+              "expected_if_random": 0.01732136953294353,
+              "significant": 52,
+              "significant_follow_item_time": 0.6346153846153846
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 4,
+              "share_ge_threshold": 0.75,
+              "expected_if_random": 0.02936553955078125,
+              "significant": 3,
+              "significant_follow_item_time": 1.0
+            }
+          ]
+        },
+        "23": {
+          "n_pairs": 104,
+          "median_dominant_share": 0.870680044593088,
+          "share_ge_threshold": 0.6923076923076923,
+          "expected_if_random": 0.0012257467327538934,
+          "significant_bh": 84,
+          "significant_fraction": 0.8076923076923077,
+          "gap_unknown_pairs": 6,
+          "significant_follow_item_time": 0.7564102564102564,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 62,
+              "share_ge_threshold": 0.6129032258064516,
+              "expected_if_random": 0.0011473416862085772,
+              "significant": 48,
+              "significant_follow_item_time": 0.8333333333333334
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 19,
+              "share_ge_threshold": 0.6842105263157895,
+              "expected_if_random": 0.001306300138066753,
+              "significant": 14,
+              "significant_follow_item_time": 0.9285714285714286
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 17,
+              "share_ge_threshold": 0.8823529411764706,
+              "expected_if_random": 0.0011802929190360052,
+              "significant": 16,
+              "significant_follow_item_time": 0.375
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            }
+          ]
+        },
+        "45": {
+          "n_pairs": 11,
+          "median_dominant_share": 0.8688524590163934,
+          "share_ge_threshold": 0.7272727272727273,
+          "expected_if_random": 1.2690114554896075e-05,
+          "significant_bh": 9,
+          "significant_fraction": 0.8181818181818182,
+          "gap_unknown_pairs": 0,
+          "significant_follow_item_time": 0.8888888888888888,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 9,
+              "share_ge_threshold": 0.6666666666666666,
+              "expected_if_random": 1.252415011793178e-05,
+              "significant": 7,
+              "significant_follow_item_time": 0.8571428571428571
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 1,
+              "share_ge_threshold": 1.0,
+              "expected_if_random": 1.969878418086636e-06,
+              "significant": 1,
+              "significant_follow_item_time": 1.0
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 1,
+              "share_ge_threshold": 1.0,
+              "expected_if_random": 2.4904030624384174e-05,
+              "significant": 1,
+              "significant_follow_item_time": 1.0
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            }
+          ]
+        }
+      },
+      "chặt": {
+        "12": {
+          "n_pairs": 205,
+          "median_dominant_share": 0.8571428571428571,
+          "share_ge_threshold": 0.6097560975609756,
+          "expected_if_random": 0.016428920165256877,
+          "significant_bh": 129,
+          "significant_fraction": 0.6292682926829268,
+          "gap_unknown_pairs": 4,
+          "significant_follow_item_time": 0.904,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 130,
+              "share_ge_threshold": 0.5538461538461539,
+              "expected_if_random": 0.013707569393340975,
+              "significant": 78,
+              "significant_follow_item_time": 0.8717948717948718
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 45,
+              "share_ge_threshold": 0.7333333333333333,
+              "expected_if_random": 0.01531353438169592,
+              "significant": 32,
+              "significant_follow_item_time": 0.96875
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 22,
+              "share_ge_threshold": 0.5909090909090909,
+              "expected_if_random": 0.033280806107954544,
+              "significant": 12,
+              "significant_follow_item_time": 0.9166666666666666
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 4,
+              "share_ge_threshold": 0.75,
+              "expected_if_random": 0.0296630859375,
+              "significant": 3,
+              "significant_follow_item_time": 1.0
+            }
+          ]
+        },
+        "23": {
+          "n_pairs": 51,
+          "median_dominant_share": 0.875,
+          "share_ge_threshold": 0.6862745098039216,
+          "expected_if_random": 0.0013780806148173935,
+          "significant_bh": 42,
+          "significant_fraction": 0.8235294117647058,
+          "gap_unknown_pairs": 2,
+          "significant_follow_item_time": 0.9,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 37,
+              "share_ge_threshold": 0.6216216216216216,
+              "expected_if_random": 0.001353771027872957,
+              "significant": 30,
+              "significant_follow_item_time": 0.8666666666666667
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 12,
+              "share_ge_threshold": 0.8333333333333334,
+              "expected_if_random": 0.0014254020255369444,
+              "significant": 10,
+              "significant_follow_item_time": 1.0
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            }
+          ]
+        },
+        "45": {
+          "n_pairs": 3,
+          "median_dominant_share": 0.8979591836734694,
+          "share_ge_threshold": 0.6666666666666666,
+          "expected_if_random": 2.802448359506826e-05,
+          "significant_bh": 3,
+          "significant_fraction": 1.0,
+          "gap_unknown_pairs": 0,
+          "significant_follow_item_time": 1.0,
+          "strata": [
+            {
+              "gap_days": [
+                0.0,
+                30.0
+              ],
+              "n_pairs": 3,
+              "share_ge_threshold": 0.6666666666666666,
+              "expected_if_random": 2.802448359506826e-05,
+              "significant": 3,
+              "significant_follow_item_time": 1.0
+            },
+            {
+              "gap_days": [
+                30.0,
+                90.0
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            },
+            {
+              "gap_days": [
+                90.0,
+                365.0
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            },
+            {
+              "gap_days": [
+                365.0,
+                null
+              ],
+              "n_pairs": 0,
+              "share_ge_threshold": null,
+              "expected_if_random": null,
+              "significant": 0,
+              "significant_follow_item_time": null
+            }
+          ]
+        }
+      }
+    }
+  },
+  "prediction": {
+    "3": {
+      "models": {
+        "unordered": {
+          "n_rules": 84883,
+          "users_with_rule": 0.9188838706792469,
+          "recall@5": 0.04547690381433618,
+          "ndcg@5": 0.02937942917798573,
+          "recall@10": 0.06984751598622725,
+          "ndcg@10": 0.03727830612269943,
+          "ndcg@10[nhãn trùng ngày]": 0.05186693602140853,
+          "ndcg@10[nhãn muộn hơn]": 0.02398508571589348
+        },
+        "forward": {
+          "n_rules": 52012,
+          "users_with_rule": 0.906497339355185,
+          "recall@5": 0.05102177704243617,
+          "ndcg@5": 0.03441488192650383,
+          "recall@10": 0.07373787058981353,
+          "ndcg@10": 0.04177281944967145,
+          "ndcg@10[nhãn trùng ngày]": 0.060669416500613076,
+          "ndcg@10[nhãn muộn hơn]": 0.024554161407013594
+        },
+        "forward_strict": {
+          "n_rules": 50103,
+          "users_with_rule": 0.8951840093010777,
+          "recall@5": 0.035192058310602334,
+          "ndcg@5": 0.022060101143341976,
+          "recall@10": 0.05455439788937084,
+          "ndcg@10": 0.02828535845652771,
+          "ndcg@10[nhãn trùng ngày]": 0.03422509073611551,
+          "ndcg@10[nhãn muộn hơn]": 0.02287304963121663
+        },
+        "reverse": {
+          "n_rules": 56435,
+          "users_with_rule": 0.9062290390376962,
+          "recall@5": 0.02557796360059026,
+          "ndcg@5": 0.015746202241925106,
+          "recall@10": 0.043017484237356345,
+          "ndcg@10": 0.021349564105447683,
+          "ndcg@10[nhãn trùng ngày]": 0.02478475902165427,
+          "ndcg@10[nhãn muộn hơn]": 0.01821940017103228
+        }
+      },
+      "paired_ndcg@10": {
+        "forward − unordered": {
+          "n_users": 22363,
+          "mean_diff": 0.004494513326972027,
+          "ci95": [
+            0.0034112436307126674,
+            0.005577783023231387
+          ],
+          "t": 8.132089498381056,
+          "p_value": 4.4370347276363915e-16,
+          "wins": 976,
+          "ties": 20960,
+          "losses": 427
+        },
+        "forward_strict − unordered": {
+          "n_users": 22363,
+          "mean_diff": -0.008992947666171716,
+          "ci95": [
+            -0.010619860724782035,
+            -0.007366034607561398
+          ],
+          "t": -10.834123761199969,
+          "p_value": 2.7730321474330186e-27,
+          "wins": 712,
+          "ties": 20766,
+          "losses": 885
+        },
+        "reverse − unordered": {
+          "n_users": 22363,
+          "mean_diff": -0.015928742017251748,
+          "ci95": [
+            -0.0174664199790223,
+            -0.014391064055481196
+          ],
+          "t": -20.30355843681659,
+          "p_value": 7.8848114846084e-91,
+          "wins": 447,
+          "ties": 20896,
+          "losses": 1020
+        },
+        "forward − reverse": {
+          "n_users": 22363,
+          "mean_diff": 0.020423255344223772,
+          "ci95": [
+            0.018432109351611412,
+            0.022414401336836132
+          ],
+          "t": 20.10378978899496,
+          "p_value": 4.191830826092621e-89,
+          "wins": 1306,
+          "ties": 20584,
+          "losses": 473
+        }
+      }
+    },
+    "12": {
+      "models": {
+        "unordered": {
+          "n_rules": 14089,
+          "users_with_rule": 0.4399678039619014,
+          "recall@5": 0.028082099897151543,
+          "ndcg@5": 0.01858375194456653,
+          "recall@10": 0.041854849528238605,
+          "ndcg@10": 0.023064685466937223,
+          "ndcg@10[nhãn trùng ngày]": 0.03005713856652434,
+          "ndcg@10[nhãn muộn hơn]": 0.016693133039982447
+        },
+        "forward": {
+          "n_rules": 10530,
+          "users_with_rule": 0.4367929168716183,
+          "recall@5": 0.030273219156642668,
+          "ndcg@5": 0.020803906161928495,
+          "recall@10": 0.04471671958145151,
+          "ndcg@10": 0.025467017058952754,
+          "ndcg@10[nhãn trùng ngày]": 0.03359056571848804,
+          "ndcg@10[nhãn muộn hơn]": 0.01806480564044449
+        },
+        "forward_strict": {
+          "n_rules": 10328,
+          "users_with_rule": 0.43571971560166345,
+          "recall@5": 0.02405759513482091,
+          "ndcg@5": 0.015436041631265312,
+          "recall@10": 0.0369807270938604,
+          "ndcg@10": 0.019591665533162994,
+          "ndcg@10[nhãn trùng ngày]": 0.02122681921067961,
+          "ndcg@10[nhãn muộn hơn]": 0.018101706682664566
+        },
+        "reverse": {
+          "n_rules": 10542,
+          "users_with_rule": 0.4311586102043554,
+          "recall@5": 0.017171220319277376,
+          "ndcg@5": 0.01095425296234817,
+          "recall@10": 0.029021151008362025,
+          "ndcg@10": 0.014753255700420716,
+          "ndcg@10[nhãn trùng ngày]": 0.01708848635888791,
+          "ndcg@10[nhãn muộn hơn]": 0.012625383785150464
+        }
+      },
+      "paired_ndcg@10": {
+        "forward − unordered": {
+          "n_users": 22363,
+          "mean_diff": 0.0024023315920155284,
+          "ci95": [
+            0.0016224810532458815,
+            0.003182182130785175
+          ],
+          "t": 6.037785045040866,
+          "p_value": 1.587078962410613e-09,
+          "wins": 445,
+          "ties": 21711,
+          "losses": 207
+        },
+        "forward_strict − unordered": {
+          "n_users": 22363,
+          "mean_diff": -0.00347301993377423,
+          "ci95": [
+            -0.0045797852812010965,
+            -0.002366254586347364
+          ],
+          "t": -6.150462775170416,
+          "p_value": 7.856730645749236e-10,
+          "wins": 326,
+          "ties": 21602,
+          "losses": 435
+        },
+        "reverse − unordered": {
+          "n_users": 22363,
+          "mean_diff": -0.008311429766516509,
+          "ci95": [
+            -0.009415226950574826,
+            -0.007207632582458191
+          ],
+          "t": -14.758510510488561,
+          "p_value": 4.615933980115824e-49,
+          "wins": 192,
+          "ties": 21653,
+          "losses": 518
+        },
+        "forward − reverse": {
+          "n_users": 22363,
+          "mean_diff": 0.010713761358532036,
+          "ci95": [
+            0.009341766713087543,
+            0.012085756003976529
+          ],
+          "t": 15.305433102415371,
+          "p_value": 1.3001829643659302e-52,
+          "wins": 638,
+          "ties": 21516,
+          "losses": 209
+        }
+      }
+    }
+  },
+  "prediction_shuffled_ties": {
+    "42": {
+      "3": {
+        "models": {
+          "unordered": {
+            "n_rules": 84883,
+            "users_with_rule": 0.9188838706792469,
+            "recall@5": 0.04547690381433618,
+            "ndcg@5": 0.02937942917798573,
+            "recall@10": 0.06984751598622725,
+            "ndcg@10": 0.03727830612269943
+          },
+          "forward": {
+            "n_rules": 53359,
+            "users_with_rule": 0.9130706971336583,
+            "recall@5": 0.0430622009569378,
+            "ndcg@5": 0.027098397585168625,
+            "recall@10": 0.06640432857845549,
+            "ndcg@10": 0.03463054003055572
+          },
+          "reverse": {
+            "n_rules": 57584,
+            "users_with_rule": 0.9106559942762599,
+            "recall@5": 0.03711487725260475,
+            "ndcg@5": 0.023853853681756885,
+            "recall@10": 0.05822116889504986,
+            "ndcg@10": 0.030622506429791328
+          }
+        },
+        "paired_ndcg@10": {
+          "forward − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.00264776609214371,
+            "ci95": [
+              -0.0037901288972835806,
+              -0.0015054032870038393
+            ],
+            "t": -4.542883852005542,
+            "p_value": 5.577979310536777e-06,
+            "wins": 674,
+            "ties": 21029,
+            "losses": 660
+          },
+          "reverse − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.006655799692908097,
+            "ci95": [
+              -0.007855724125698342,
+              -0.0054558752601178515
+            ],
+            "t": -10.8718241262617,
+            "p_value": 1.8395578521265226e-27,
+            "wins": 533,
+            "ties": 21042,
+            "losses": 788
+          },
+          "forward − reverse": {
+            "n_users": 22363,
+            "mean_diff": 0.004008033600764387,
+            "ci95": [
+              0.0023668094994568917,
+              0.005649257702071883
+            ],
+            "t": 4.786516266267265,
+            "p_value": 1.707852953557256e-06,
+            "wins": 920,
+            "ties": 20734,
+            "losses": 709
+          }
+        }
+      },
+      "12": {
+        "models": {
+          "unordered": {
+            "n_rules": 14089,
+            "users_with_rule": 0.4399678039619014,
+            "recall@5": 0.028082099897151543,
+            "ndcg@5": 0.01858375194456653,
+            "recall@10": 0.041854849528238605,
+            "ndcg@10": 0.023064685466937223
+          },
+          "forward": {
+            "n_rules": 10747,
+            "users_with_rule": 0.4390287528506909,
+            "recall@5": 0.027187765505522515,
+            "ndcg@5": 0.01776229080121453,
+            "recall@10": 0.040915798417028124,
+            "ndcg@10": 0.022234787664490437
+          },
+          "reverse": {
+            "n_rules": 10759,
+            "users_with_rule": 0.4368823503107812,
+            "recall@5": 0.023610427939006393,
+            "ndcg@5": 0.015530036180951268,
+            "recall@10": 0.03563922550641685,
+            "ndcg@10": 0.01941582441449388
+          }
+        },
+        "paired_ndcg@10": {
+          "forward − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.0008298978024467897,
+            "ci95": [
+              -0.0016484980517581557,
+              -1.1297553135423705e-05
+            ],
+            "t": -1.9870500823375734,
+            "p_value": 0.046929027834832195,
+            "wins": 317,
+            "ties": 21712,
+            "losses": 334
+          },
+          "reverse − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.0036488610524433463,
+            "ci95": [
+              -0.004520853572288133,
+              -0.0027768685325985604
+            ],
+            "t": -8.20163877559634,
+            "p_value": 2.4978322162272544e-16,
+            "wins": 254,
+            "ties": 21722,
+            "losses": 387
+          },
+          "forward − reverse": {
+            "n_users": 22363,
+            "mean_diff": 0.002818963249996557,
+            "ci95": [
+              0.0016866743032869446,
+              0.003951252196706169
+            ],
+            "t": 4.8796448875078875,
+            "p_value": 1.0700834788117203e-06,
+            "wins": 443,
+            "ties": 21591,
+            "losses": 329
+          }
+        }
+      }
+    },
+    "43": {
+      "3": {
+        "models": {
+          "unordered": {
+            "n_rules": 84883,
+            "users_with_rule": 0.9188838706792469,
+            "recall@5": 0.04547690381433618,
+            "ndcg@5": 0.02937942917798573,
+            "recall@10": 0.06984751598622725,
+            "ndcg@10": 0.03727830612269943
+          },
+          "forward": {
+            "n_rules": 53338,
+            "users_with_rule": 0.9131601305728212,
+            "recall@5": 0.043017484237356345,
+            "ndcg@5": 0.027209394266717167,
+            "recall@10": 0.06662791217636274,
+            "ndcg@10": 0.03485270615862588
+          },
+          "reverse": {
+            "n_rules": 57559,
+            "users_with_rule": 0.9108795778741672,
+            "recall@5": 0.03675714349595314,
+            "ndcg@5": 0.02438399732718993,
+            "recall@10": 0.057505701381746634,
+            "ndcg@10": 0.03109724043325271
+          }
+        },
+        "paired_ndcg@10": {
+          "forward − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.002425599964073549,
+            "ci95": [
+              -0.0035493865965046893,
+              -0.0013018133316424086
+            ],
+            "t": -4.23049695768246,
+            "p_value": 2.3410346427634213e-05,
+            "wins": 683,
+            "ties": 21018,
+            "losses": 662
+          },
+          "reverse − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.006181065689446718,
+            "ci95": [
+              -0.007348665697896231,
+              -0.005013465680997205
+            ],
+            "t": -10.375889571466555,
+            "p_value": 3.6410833249163314e-25,
+            "wins": 552,
+            "ties": 21060,
+            "losses": 751
+          },
+          "forward − reverse": {
+            "n_users": 22363,
+            "mean_diff": 0.0037554657253731707,
+            "ci95": [
+              0.0021320908677779967,
+              0.005378840582968345
+            ],
+            "t": 4.534204030137183,
+            "p_value": 5.8121054654491736e-06,
+            "wins": 885,
+            "ties": 20751,
+            "losses": 727
+          }
+        }
+      },
+      "12": {
+        "models": {
+          "unordered": {
+            "n_rules": 14089,
+            "users_with_rule": 0.4399678039619014,
+            "recall@5": 0.028082099897151543,
+            "ndcg@5": 0.01858375194456653,
+            "recall@10": 0.041854849528238605,
+            "ndcg@10": 0.023064685466937223
+          },
+          "forward": {
+            "n_rules": 10767,
+            "users_with_rule": 0.4390287528506909,
+            "recall@5": 0.027590215981755577,
+            "ndcg@5": 0.018031766144136405,
+            "recall@10": 0.040513347940795065,
+            "ndcg@10": 0.022217208957442197
+          },
+          "reverse": {
+            "n_rules": 10779,
+            "users_with_rule": 0.4367929168716183,
+            "recall@5": 0.024191745293565263,
+            "ndcg@5": 0.01598845576783648,
+            "recall@10": 0.03443187407771766,
+            "ndcg@10": 0.019325468638045126
+          }
+        },
+        "paired_ndcg@10": {
+          "forward − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.0008474765094950295,
+            "ci95": [
+              -0.0016592547498332976,
+              -3.5698269156761464e-05
+            ],
+            "t": -2.046191775130726,
+            "p_value": 0.040749175988888255,
+            "wins": 324,
+            "ties": 21701,
+            "losses": 338
+          },
+          "reverse − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.003739216828892101,
+            "ci95": [
+              -0.004622529623452951,
+              -0.002855904034331251
+            ],
+            "t": -8.29702120218032,
+            "p_value": 1.127225354721018e-16,
+            "wins": 241,
+            "ties": 21763,
+            "losses": 359
+          },
+          "forward − reverse": {
+            "n_users": 22363,
+            "mean_diff": 0.002891740319397071,
+            "ci95": [
+              0.0017297305751300387,
+              0.0040537500636641036
+            ],
+            "t": 4.87759337129602,
+            "p_value": 1.081257880242799e-06,
+            "wins": 439,
+            "ties": 21608,
+            "losses": 316
+          }
+        }
+      }
+    },
+    "44": {
+      "3": {
+        "models": {
+          "unordered": {
+            "n_rules": 84883,
+            "users_with_rule": 0.9188838706792469,
+            "recall@5": 0.04547690381433618,
+            "ndcg@5": 0.02937942917798573,
+            "recall@10": 0.06984751598622725,
+            "ndcg@10": 0.03727830612269943
+          },
+          "forward": {
+            "n_rules": 53325,
+            "users_with_rule": 0.9126235299378438,
+            "recall@5": 0.04359880159191522,
+            "ndcg@5": 0.027760666881980946,
+            "recall@10": 0.06716451281134016,
+            "ndcg@10": 0.0353681876064616
+          },
+          "reverse": {
+            "n_rules": 57558,
+            "users_with_rule": 0.911058444752493,
+            "recall@5": 0.03662299333720878,
+            "ndcg@5": 0.02357923488713301,
+            "recall@10": 0.0565219335509547,
+            "ndcg@10": 0.030030595892012752
+          }
+        },
+        "paired_ndcg@10": {
+          "forward − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.0019101185162378308,
+            "ci95": [
+              -0.003043038461454735,
+              -0.0007771985710209265
+            ],
+            "t": -3.3045867959446764,
+            "p_value": 0.0009526602749758728,
+            "wins": 689,
+            "ties": 21021,
+            "losses": 653
+          },
+          "reverse − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.00724771023068668,
+            "ci95": [
+              -0.008401770515671857,
+              -0.006093649945701503
+            ],
+            "t": -12.3091594407725,
+            "p_value": 1.0475183609572701e-34,
+            "wins": 501,
+            "ties": 21077,
+            "losses": 785
+          },
+          "forward − reverse": {
+            "n_users": 22363,
+            "mean_diff": 0.005337591714448848,
+            "ci95": [
+              0.0037416505935910357,
+              0.006933532835306661
+            ],
+            "t": 6.555179024835596,
+            "p_value": 5.6786760184602035e-11,
+            "wins": 935,
+            "ties": 20758,
+            "losses": 670
+          }
+        }
+      },
+      "12": {
+        "models": {
+          "unordered": {
+            "n_rules": 14089,
+            "users_with_rule": 0.4399678039619014,
+            "recall@5": 0.028082099897151543,
+            "ndcg@5": 0.01858375194456653,
+            "recall@10": 0.041854849528238605,
+            "ndcg@10": 0.023064685466937223
+          },
+          "forward": {
+            "n_rules": 10767,
+            "users_with_rule": 0.4390287528506909,
+            "recall@5": 0.02767964942091848,
+            "ndcg@5": 0.0181685337606456,
+            "recall@10": 0.04136296561284264,
+            "ndcg@10": 0.02260404889086779
+          },
+          "reverse": {
+            "n_rules": 10779,
+            "users_with_rule": 0.43683763359119976,
+            "recall@5": 0.02347627778026204,
+            "ndcg@5": 0.015377639787726846,
+            "recall@10": 0.03510262487143943,
+            "ndcg@10": 0.019116823051344507
+          }
+        },
+        "paired_ndcg@10": {
+          "forward − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.0004606365760694344,
+            "ci95": [
+              -0.0012555445068953533,
+              0.0003342713547564844
+            ],
+            "t": -1.1357890066061136,
+            "p_value": 0.25605705148986174,
+            "wins": 323,
+            "ties": 21711,
+            "losses": 329
+          },
+          "reverse − unordered": {
+            "n_users": 22363,
+            "mean_diff": -0.003947862415592719,
+            "ci95": [
+              -0.0048115122106185465,
+              -0.0030842126205668915
+            ],
+            "t": -8.959430522796954,
+            "p_value": 3.5130168177287845e-19,
+            "wins": 218,
+            "ties": 21753,
+            "losses": 392
+          },
+          "forward − reverse": {
+            "n_users": 22363,
+            "mean_diff": 0.0034872258395232847,
+            "ci95": [
+              0.0023745985419226573,
+              0.004599853137123912
+            ],
+            "t": 6.143083726424098,
+            "p_value": 8.230060751615198e-10,
+            "wins": 448,
+            "ties": 21618,
+            "losses": 297
+          }
+        }
+      }
+    }
+  },
+  "label_same_day_users": 10662,
+  "unordered_vs_arrec_max_abs_error": 0.0
+}
