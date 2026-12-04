@@ -109,7 +109,8 @@ def test_experiment_log_values_are_numeric_where_expected():
     errors = []
     for number, row in enumerate(read_log()[1:], start=2):
         record = dict(zip(LOG_COLUMNS, row))
-        if record["seed"].strip() and not re.fullmatch(r"\d+", record["seed"].strip()):
+        # Một dòng tổng hợp nhiều seed (phân tích gộp, không phải lần train) ghi dạng "42,43,44".
+        if record["seed"].strip() and not re.fullmatch(r"\d+(,\d+)*", record["seed"].strip()):
             errors.append((number, "seed", record["seed"]))
         for column in ["gpu_hours"] + LOG_COLUMNS[4:12]:
             value = record[column].strip()
@@ -166,7 +167,12 @@ def test_notebooks_have_no_outputs():
 NAME_PATTERN = re.compile(r"[a-z0-9_]+(\.[a-z0-9_]+)*")
 NAME_ROOTS = ("adapters/", "configs/", "data/", "docs/", "experiments/", "notebooks/", "reports/", "scripts/", "src/",
               "tests/")
-NAME_EXCEPTIONS = {"reports/rq1/ID_MANIFEST.json"}  # đã được tham chiếu từ báo cáo RQ1; đổi tên khi sửa báo cáo
+# Đã được báo cáo, config hoặc log tham chiếu theo đúng tên này; đổi tên thì phải sửa mọi nơi tham chiếu.
+NAME_EXCEPTIONS = {
+    "reports/rq1/ID_MANIFEST.json",
+    "reports/behavior/ID_MANIFEST.json",
+    "reports/behavior/README.md",
+}
 
 
 def test_file_names_are_lowercase_ascii_snake_case():

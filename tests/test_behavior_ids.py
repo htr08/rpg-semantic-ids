@@ -1,5 +1,5 @@
-"""Unit test cho src/behavior_ids.py. Test cần faiss thật tự bỏ qua khi không có faiss (job CI chính); job `test-faiss`
-chạy đủ. Các test khác dùng quantizer giả."""
+"""Unit test cho src/behavior_ids.py. Test cần faiss thật tự bỏ qua khi không có faiss; CI cài faiss theo
+requirements-ci.txt nên chạy đủ. Các test khác dùng quantizer giả."""
 import io
 import json
 import math
