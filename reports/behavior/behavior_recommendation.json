@@ -1,0 +1,10 @@
+{
+  "config": null,
+  "reason": "Không cấu hình nào đạt ngưỡng và có proxy NDCG@10 cao hơn chỉ văn bản",
+  "baseline_proxy_ndcg@10": 0.016260808988309124,
+  "versions": {
+    "numpy": "2.4.6",
+    "sklearn": "1.6.1",
+    "faiss": "1.12.0"
+  }
+}
