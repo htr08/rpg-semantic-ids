@@ -256,15 +256,28 @@ python -m src.evaluate \
 Với checkpoint hybrid, truyền thêm `--sent_emb_model=x/hyb`. Mỗi ID lai có 24 mã
 từ embedding văn bản sentence-t5 và 8 mã từ embedding hành vi SVD trên lịch sử
 train. Hai phần được PCA whiten riêng trước khi lượng tử hóa. Dùng file `.pth` và
-`.sem_ids` tương ứng từ gói A. [Thiết kế ID lai và nguồn dữ liệu](https://github.com/htr08/rpg-semantic-ids/pull/20).
+`.sem_ids` tương ứng từ gói A. [Thiết kế ID lai và nguồn dữ liệu](../reports/decisions.md).
+ID có số mã khác 32, ví dụ `text24`, truyền thêm `--n_codebook=24`; script lấy file
+`text24_OPQ24,IVF1,PQ24x8.sem_ids` và ghi checksum của đúng file đó.
 
 Chế độ export chấm test trên một tiến trình với `steps=0`. Script đối chiếu
 mapping, lịch sử và nhãn trong cả split lẫn batch thực tế. Top-10 giữ item đã xem.
+Trong split này không nhãn test nào là item đã xem (0/22.363, validation cũng vậy),
+nên item đã xem nằm trong top-10 luôn là lượt trượt; `users_with_seen_item_in_top_10`
+trong báo cáo tổng hợp đếm số user có ít nhất một vị trí như vậy.
 Script kiểm tra Recall và NDCG bằng bộ chấm chung trước khi ghi JSONL. Kết quả
 `results/<run_id>.json` lưu seed giải mã, checksum đầu vào và ranking, thiết bị,
 phiên bản PyTorch và batch size. Khi xuất ranking, tên mặc định là
-`<run_gốc>_rankings_s<seed>`. Cờ `--overwrite_results` cho phép thay cả JSON kết quả
-lẫn ranking.
+`<run_gốc>_rankings`, đúng tên `scripts.summarize_rpg_rankings` đọc. Chỉ khi `--seed`
+khác seed train của run gốc (lấy từ `results/<run_gốc>.json`, không có thì từ hậu tố
+`_s<seed>`), tên mới thêm `_s<seed>`. Cờ `--overwrite_results` cho phép thay cả JSON
+kết quả lẫn ranking. Các cờ mới nhận cả kiểu gạch dưới (`--rankings_output`,
+`--processed_dir`, `--splits_dir`) để cùng kiểu với `--run_id`, `--sent_emb_model`.
+
+Lượt export vẫn ghi một dòng vào `results/log.csv` dưới `--root`, với `gpu_hours` là
+thời gian chấm thật. JSON của lượt này có `"mode": "evaluate_only"` và tên run kết thúc
+bằng `_rankings`, `_rankings_s<seed>` hoặc `_salvage`; khi cộng ngân sách train,
+bỏ các dòng này.
 
 ### Độ nhạy với seed giải mã
 
@@ -281,8 +294,8 @@ lượt A ghi lúc train vẫn chưa được tách theo trạng thái RNG và m
 
 ### Tạo lại báo cáo xuất ranking
 
-Lặp lệnh xuất và chấm ở trên cho `main_s42/43/44` và `hyb_s42/43/44`, đặt
-`--run_id <run_gốc>_rankings` cho sáu lượt chính và dùng seed tương ứng. Giữ
+Lặp lệnh xuất và chấm ở trên cho `main_s42/43/44` và `hyb_s42/43/44` với seed
+tương ứng; tên mặc định đã là `<run_gốc>_rankings`, nên có thể bỏ `--run_id`. Giữ
 ranking và `metrics.json` dưới `<run_gốc>/test/`.
 
 Phép thử RNG giữ nguyên checkpoint `hyb_s42`, chỉ đổi `--seed` thành 43 và 44.

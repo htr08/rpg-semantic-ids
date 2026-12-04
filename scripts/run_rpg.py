@@ -41,6 +41,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -62,7 +63,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--epochs", type=int, default=150)
     p.add_argument("--run_id", default=None,
-                   help="mặc định main_s<seed>, <tên>_s<seed>, <run gốc>_salvage hoặc <run gốc>_rankings_s<seed>")
+                   help="mặc định main_s<seed>, <tên>_s<seed>, <run gốc>_salvage hoặc <run gốc>_rankings "
+                        "(thêm _s<seed> khi --seed khác seed train của run gốc)")
     p.add_argument("--cache_name", default="cache", help="thư mục cache bên trong --root")
     p.add_argument("--sent_emb_model", default=DEFAULT_SENT_EMB_MODEL,
                    help="adapter: 'x/<tên>' để code gốc đọc file <tên>.sent_emb hoặc <tên>_OPQ<m>,IVF1,PQ<m>x8.sem_ids")
@@ -72,9 +74,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--sent_emb_dim", type=int, default=None,
                    help="số chiều embedding; mặc định 768, hoặc lấy từ <tên>.adapter.json ở chế độ (a)")
     p.add_argument("--checkpoint", default=None, help="chỉ chấm test từ checkpoint có sẵn, không train")
-    p.add_argument("--rankings-output", type=Path, help="xuất ranking test JSONL từ checkpoint")
-    p.add_argument("--processed-dir", type=Path, default=PROJECT_ROOT / "data" / "processed")
-    p.add_argument("--splits-dir", type=Path, default=PROJECT_ROOT / "data" / "splits")
+    # Cờ mới dùng gạch ngang; bí danh gạch dưới để cùng kiểu với --run_id, --sent_emb_model.
+    p.add_argument("--rankings-output", "--rankings_output", dest="rankings_output", type=Path,
+                   help="xuất ranking test JSONL từ checkpoint")
+    p.add_argument("--processed-dir", "--processed_dir", dest="processed_dir", type=Path,
+                   default=PROJECT_ROOT / "data" / "processed")
+    p.add_argument("--splits-dir", "--splits_dir", dest="splits_dir", type=Path,
+                   default=PROJECT_ROOT / "data" / "splits")
     p.add_argument("--overwrite_results", action="store_true",
                    help="cho phép ghi đè cả JSON kết quả và ranking nếu có")
     args = p.parse_args(argv)
@@ -90,12 +96,27 @@ def adapter_name(args: argparse.Namespace) -> str | None:
     return os.path.basename(args.sent_emb_model)
 
 
+def source_run_seed(root: str | Path, source: str) -> int | None:
+    """Seed train của run gốc: lấy từ ``results/<run gốc>.json``, không có thì từ hậu tố ``_s<seed>``."""
+    path = results_path(root, source)
+    if path.exists():
+        seed = json.loads(path.read_text(encoding="utf-8")).get("seed")
+        if seed is not None:
+            return int(seed)
+    match = re.search(r"_s(\d+)$", source)
+    return int(match.group(1)) if match else None
+
+
 def default_run_id(args: argparse.Namespace) -> str:
     if args.run_id:
         return args.run_id
     if args.checkpoint:
         source = Path(args.checkpoint).parent.name
-        return f"{source}_rankings_s{args.seed}" if args.rankings_output else f"{source}_salvage"
+        if not args.rankings_output:
+            return f"{source}_salvage"
+        # Trùng tên scripts/summarize_rpg_rankings.py đọc; chỉ thêm seed khi giải mã bằng seed khác lúc train.
+        same_seed = source_run_seed(args.root, source) == args.seed
+        return f"{source}_rankings" if same_seed else f"{source}_rankings_s{args.seed}"
     name = adapter_name(args)
     return f"main_s{args.seed}" if name is None else f"{name}_s{args.seed}"
 
