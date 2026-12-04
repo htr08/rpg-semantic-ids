@@ -231,11 +231,17 @@ def predictive_comparison(table, train_counts, n_transactions, n_items, pop_orde
                         scores[mode]["ndcg@10"], scores["unordered"]["ndcg@10"])
         if "forward" in modes and "reverse" in modes:
             block["paired_ndcg@10"]["forward − reverse"] = paired_summary(scores["forward"]["ndcg@10"], scores["reverse"]["ndcg@10"])
+        if "unordered" in modes and "forward" in modes:
+            for name, mask in (groups or {}).items():
+                if mask.sum() >= 2:
+                    block["paired_ndcg@10"][f"forward − unordered, {name}"] = paired_summary(
+                        scores["forward"]["ndcg@10"][mask], scores["unordered"]["ndcg@10"][mask])
         out[str(min_count)] = block
     return out
 
 
-def shuffled_tie_prediction(sequences, timestamps, n_items, train_counts, n_transactions, pop_order, split, seeds=SHUFFLE_SEEDS):
+def shuffled_tie_prediction(sequences, timestamps, n_items, train_counts, n_transactions, pop_order, split, groups=None,
+                            seeds=SHUFFLE_SEEDS):
     """Thuận/ngược sau khi hoán vị ngẫu nhiên các item trùng timestamp trong từng chuỗi (bỏ quy tắc phá hòa theo ASIN)."""
     from src.patterns import shuffle_tied_order
 
@@ -243,7 +249,7 @@ def shuffled_tie_prediction(sequences, timestamps, n_items, train_counts, n_tran
     for seed in seeds:
         shuffled, shuffled_times = shuffle_tied_order(sequences, timestamps, seed)
         table = undirected_pairs(count_ordered_pairs(shuffled, shuffled_times, n_items))
-        runs[str(seed)] = predictive_comparison(table, train_counts, n_transactions, n_items, pop_order, split,
+        runs[str(seed)] = predictive_comparison(table, train_counts, n_transactions, n_items, pop_order, split, groups,
                                                 modes=("unordered", "forward", "reverse"))
     return runs
 
@@ -350,6 +356,17 @@ def format_markdown(p):
             values = [p["prediction_shuffled_ties"][seed][count]["models"][mode]["ndcg@10"] for seed in seeds]
             lines.append(f"| {count} | {names[mode]} | {p['prediction'][count]['models'][mode]['ndcg@10']:.4f} "
                          f"| {min(values):.4f}–{max(values):.4f} |")
+    lines += ["", "Hiệu NDCG@10 ghép cặp theo user, thuận − không thứ tự, sau hoán vị (mỗi seed một phép kiểm định, chưa hiệu chỉnh đa so sánh):",
+              "", "| Ngưỡng | Seed | Nhóm user | Trung bình | CI 95% | p | Thắng / hòa / thua |", "|---:|---:|---|---:|---|---:|---|"]
+    for count in p["prediction"]:
+        for seed in seeds:
+            for name, s in p["prediction_shuffled_ties"][seed][count]["paired_ndcg@10"].items():
+                if not name.startswith("forward − unordered"):
+                    continue
+                group = name.partition(", ")[2] or "mọi user"
+                p_text = "–" if s["p_value"] is None else f"{s['p_value']:.2e}"
+                lines.append(f"| {count} | {seed} | {group} | {s['mean_diff']:+.4f} | [{s['ci95'][0]:+.4f}, {s['ci95'][1]:+.4f}] "
+                             f"| {p_text} | {s['wins']:,} / {s['ties']:,} / {s['losses']:,} |")
     lines += [
         "",
         "## Hạn chế",
@@ -408,7 +425,7 @@ def main(argv=None):
         same_day = label_same_day_mask(interactions, args.splits, users)
         groups = {"nhãn trùng ngày": same_day, "nhãn muộn hơn": ~same_day}
         prediction = predictive_comparison(table_all, train_counts, n_transactions, n_items, pop_order, split, groups)
-        shuffled = shuffled_tie_prediction(sequences, timestamps, n_items, train_counts, n_transactions, pop_order, split)
+        shuffled = shuffled_tie_prediction(sequences, timestamps, n_items, train_counts, n_transactions, pop_order, split, groups)
         # Đối chiếu bản không thứ tự với AR-Rec (FP-Growth + mlxtend) cùng ngưỡng: số đếm tối thiểu 3 ứng với min_support 0,0001.
         reference, _ = build_recommender(interactions, args.splits, args.processed_dir / "train_sequences.jsonl", 0.0001, REC_MIN_CONFIDENCE, 2)
         ref_rankings, _ = rank_users(reference, split, max(KS))

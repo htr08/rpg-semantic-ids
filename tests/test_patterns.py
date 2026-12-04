@@ -388,7 +388,7 @@ class SequentialPatternTests(unittest.TestCase):
             )
             mapping = root / "id_mapping.json"
             mapping.write_text(json.dumps({"id2item": [None, "A1", "A2", "A3", "A4"]}), encoding="utf-8")
-            output, markdown = root / "out.json", root / "out.md"
+            output, markdown = root / "out.json", root / "new_dir" / "out.md"
             code = prefixspan_main([
                 "--interactions", str(interactions), "--splits", str(splits), "--items", str(items),
                 "--id-mapping", str(mapping), "--tie-shuffle-seeds", "42",

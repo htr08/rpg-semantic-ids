@@ -26,7 +26,7 @@ from scipy.stats import ttest_1samp
 
 from src.ar_rec import build_recommender, check_split_file, rank_users
 from src.baselines import rank_itemknn
-from src.evaluate import build_evaluation_context, evaluate, load_split, per_user_metrics
+from src.evaluate import COLD_START_GROUPS, build_evaluation_context, evaluate, load_split, per_user_metrics
 from src.patterns import DEFAULT_SPLITS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +36,7 @@ DEFAULT_OUTPUT = ROOT / "reports" / "arrec_vs_itemknn.json"
 DEFAULT_MARKDOWN = ROOT / "reports" / "arrec_vs_itemknn.md"
 AR_REC_CONFIG = {"min_support": 0.0001, "min_confidence": 0.05, "max_len": 2}
 ITEMKNN_DEFAULT = (100, 0.0)  # (k, shrink) của configs/baselines_recbole.yaml
-ITEMKNN_GRID_K = (50, 100, 200)
+ITEMKNN_GRID_K = (10, 20, 30, 50, 100, 200)
 ITEMKNN_GRID_SHRINK = (0.0, 10.0, 50.0, 100.0, 200.0)
 KS = (5, 10)
 TOLERANCE = 1e-4  # docs/evaluation.md: ItemKNN chạy ở môi trường khác lệch tối đa 4,5e-5
@@ -129,6 +129,21 @@ def top_overlap(rankings_a, rankings_b, k):
     return float(np.mean(values))
 
 
+def ndcg_by_target_frequency(scores, frequencies):
+    """NDCG trung bình theo số lần item đích xuất hiện trong train: các nhóm của bộ chấm chung và nhóm trên mốc cuối.
+
+    scores: dict tên mô hình -> mảng điểm theo user, cùng thứ tự với `frequencies`.
+    """
+    frequencies = np.asarray(frequencies)
+    groups = []
+    for low, high in (*COLD_START_GROUPS, (COLD_START_GROUPS[-1][1] + 1, None)):
+        mask = (frequencies >= low) & (True if high is None else frequencies <= high)
+        count = int(mask.sum())
+        groups.append({"min": low, "max": high, "users": count,
+                       "ndcg@10": {name: float(np.asarray(v)[mask].mean()) if count else None for name, v in scores.items()}})
+    return groups
+
+
 def check_against_recbole(metrics, reference, split_name):
     """Dừng nếu Recall/NDCG của ItemKNN cài lại lệch số RecBole đã lưu quá dung sai."""
     errors = {m: abs(metrics[m] - reference[m]) for m in ("recall@5", "recall@10", "ndcg@5", "ndcg@10")}
@@ -186,8 +201,11 @@ def run(processed, splits_path, baselines_path):
         for model, ranked in rankings.items():
             _, per_user[model] = per_user_metrics(ranked, split, ks=KS, exclude_seen=False)
             aggregate[model] = dict(evaluate(ranked, split, ks=KS, exclude_seen=False, context=context))
+        frequencies = [context.train_counts[split[user]["target"]] for user in sorted(split)]
         out[name] = {
             "models": aggregate,
+            "ndcg@10_by_target_frequency": ndcg_by_target_frequency(
+                {model: values["ndcg@10"] for model, values in per_user.items()}, frequencies),
             "itemknn_default_vs_recbole": check_against_recbole(aggregate["ItemKNN (mặc định)"], reference[name], name),
             "paired_ndcg@10": {f"AR-Rec − {m}": paired_summary(per_user["AR-Rec"]["ndcg@10"], per_user[m]["ndcg@10"]) for m in models},
             "paired_recall@10": {f"AR-Rec − {m}": paired_summary(per_user["AR-Rec"]["recall@10"], per_user[m]["recall@10"]) for m in models},
@@ -219,6 +237,8 @@ def format_markdown(p):
         f"- ItemKNN (chọn trên validation): lưới k ∈ {{{', '.join(map(str, ITEMKNN_GRID_K))}}} × shrink ∈ "
         f"{{{', '.join(f'{s:g}' for s in ITEMKNN_GRID_SHRINK)}}}, tiêu chí NDCG@10 giữ item đã xem như AR-Rec; chọn k = {chosen['k']}, "
         f"shrink = {chosen['shrink']:g}. Bản mặc định chưa được chọn, nên so AR-Rec với riêng bản này đặt một mô hình đã chọn cạnh một mô hình chưa chọn.",
+        "- Lưới ban đầu chỉ có k ∈ {50, 100, 200} và cấu hình chọn nằm ở biên k = 50 (test NDCG@10 0,0285), nên được mở rộng thêm k ∈ {10, 20, 30} "
+        "sau khi đã xem số test đó; việc chọn vẫn chỉ dùng validation.",
         "- ItemKNN dùng `history` (tối đa 50 item gần nhất, như baseline của B); AR-Rec dùng `seen_item_ids` đầy đủ (khác nhau ở 136 / 22.363 user validation).",
         "- Kiểm định: t-test một mẫu trên hiệu NDCG@10 theo user (AR-Rec − ItemKNN), hai phía, CI 95% theo xấp xỉ chuẩn. "
         "Chỉ kiểm định trên test được coi là ước lượng không thiên lệch; trên validation cả AR-Rec lẫn ItemKNN (chọn) đã được chọn bằng chính tập này.",
@@ -249,6 +269,14 @@ def format_markdown(p):
                     p_text = "–" if s["p_value"] is None else f"{s['p_value']:.2e}"
                     lines.append(f"| {pair} | {metric} | {s['mean_diff']:+.4f} | [{s['ci95'][0]:+.4f}, {s['ci95'][1]:+.4f}] | {p_text} "
                                  f"| {s['wins']:,} / {s['ties']:,} / {s['losses']:,} |")
+        groups = res["ndcg@10_by_target_frequency"]
+        lines += ["", "NDCG@10 theo số lần item đích xuất hiện trong train:", "",
+                  "| Tần suất | User | " + " | ".join(res["models"]) + " |",
+                  "|---|---:|" + "---:|" * len(res["models"])]
+        for g in groups:
+            label = f"≥ {g['min']}" if g["max"] is None else f"{g['min']}–{g['max']}"
+            cells = ["–" if g["ndcg@10"][m] is None else f"{g['ndcg@10'][m]:.4f}" for m in res["models"]]
+            lines.append(f"| {label} | {g['users']:,} | " + " | ".join(cells) + " |")
         stats = res["ar_rec_ranking"]
         overlaps = ", ".join(f"{m} {v:.3f}" for m, v in res["top10_overlap_with_ar_rec"].items())
         lines += [
@@ -270,7 +298,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         payload = run(args.processed_dir, args.splits, args.baselines)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
+        for path in (args.output, args.markdown):
+            path.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         args.markdown.write_text(format_markdown(payload), encoding="utf-8")
     except (OSError, ValueError, KeyError) as error:
