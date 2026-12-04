@@ -109,7 +109,7 @@ def group_scores(mask, scores):
 
 
 def cold_start_by_model(users, scores, split, train_counts):
-    """Dùng các nhóm tần suất và quy tắc điểm từ bộ chấm chung."""
+    """Dùng các nhóm tần suất và quy tắc điểm từ bộ chấm chung, thêm nhóm còn lại (trên 20 lượt)."""
     results = {
         model: _cold_start_scores(users, {"ndcg@10": values}, split, train_counts)
         for model, values in scores.items()
@@ -122,6 +122,12 @@ def cold_start_by_model(users, scores, split, train_counts):
         }
         for index, group in enumerate(shared["groups"])
     ]
+    # Bộ chấm chung chỉ đếm số user trên ngưỡng cuối; thêm nhóm đó để bảng phủ đủ mọi user.
+    frequencies = np.array([train_counts[split[user]["target"]] for user in users])
+    above = frequencies > groups[-1]["max"]
+    groups.append({"min": groups[-1]["max"] + 1, "max": None, **group_scores(above, scores)})
+    if sum(group["users"] for group in groups) != len(users):
+        raise ValueError("Các nhóm cold-start không phủ đủ user test")
     return {**shared, "groups": groups}
 
 
@@ -305,14 +311,15 @@ def plot_results(output, report, indegree, exposure_counts):
     from matplotlib.ticker import FuncFormatter
 
     output.mkdir(parents=True, exist_ok=True)
-    figure, axes = plt.subplots(1, 2, figsize=(11, 4.2), layout="constrained")
+    figure, axes = plt.subplots(1, 2, figsize=(12, 4.6), layout="constrained")
     cold = report["cold_start"]["groups"]
     segments = report["segmentation"]["groups"]
     models = report["models"]
     axes[0].set(xlabel="Tần suất tương tác train của item đích", ylabel="NDCG@10",
                 title="Cold-start theo item")
     axes[1].set(xlabel="Phân khúc theo lịch sử train", ylabel="NDCG@10", title="NDCG theo phân khúc")
-    cold_labels = [f"{g['min']}–{g['max']}\n(n={g['users']:,})".replace(",", ".") for g in cold]
+    cold_labels = [(f"{g['min']}–{g['max']}" if g["max"] is not None else f"> {g['min'] - 1}")
+                   + f"\n(n={g['users']:,})".replace(",", ".") for g in cold]
     segment_labels = [f"Nhóm {g['segment']}\n(n={g['users']:,})".replace(",", ".") for g in segments]
     for axis, groups, labels in (
         (axes[0], cold, cold_labels),

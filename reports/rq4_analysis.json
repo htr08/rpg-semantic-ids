@@ -14,7 +14,7 @@
       "train": "e4fe29a4108980c3e313bc47e4914094971da68ba847996dc75c362eec74bd1d",
       "items": "6c37776f8a25d4c63f066e6a02525e9984b71f5972033851c894d12e217f1378"
     },
-    "config_sha256": "bcbd27e0312b84bc2ccbf2199f062336caa135b5a45e85f32ddef3ae9f6ffc35"
+    "config_sha256": "a2c713c9fde6ac2464f012f1fe8add6f965d2417b092e2d8436a55f698399f2a"
   },
   "models": {
     "popularity": {
@@ -65,7 +65,7 @@
       }
     },
     "itemknn": {
-      "label": "ItemKNN",
+      "label": "ItemKNN (mặc định)",
       "metrics": {
         "recall@5": {
           "mean": 0.026606448150963646,
@@ -107,6 +107,53 @@
             "recall@10": 0.04440370254438134,
             "coverage@10": 0.9838029914883067,
             "long_tail_ratio@10": 0.7248356660555382
+          }
+        }
+      }
+    },
+    "itemknn_tuned": {
+      "label": "ItemKNN (chọn trên validation)",
+      "metrics": {
+        "recall@5": {
+          "mean": 0.03416357376022895,
+          "sample_std": null
+        },
+        "recall@10": {
+          "mean": 0.057147967625095025,
+          "sample_std": null
+        },
+        "ndcg@5": {
+          "mean": 0.022349105785100635,
+          "sample_std": null
+        },
+        "ndcg@10": {
+          "mean": 0.02970586363322202,
+          "sample_std": null
+        },
+        "coverage@10": {
+          "mean": 0.9472770845384679,
+          "sample_std": null
+        },
+        "long_tail_ratio@10": {
+          "mean": 0.2892635156284935,
+          "sample_std": null
+        },
+        "category_diversity@10": {
+          "mean": 0.849604753884144,
+          "sample_std": null
+        }
+      },
+      "runs": {
+        "single": {
+          "directory": "experiments/rq4/itemknn_val_selected/test",
+          "metrics_sha256": "f10ce1dc575309428da20f8a40f7a1088e833b27b3a4fe6678ab04ee8143022c",
+          "rankings_sha256": "bbb19e8c9a2bd9ad35dc32e4873255ed41c046aa3ca03a6d72f2f264cc2a2624",
+          "per_user_sha256": "bbab6b78fc9fcb0182910dde73b2e4054632cc7cbd490f7cc2433e3d11c5e94a",
+          "metrics": {
+            "ndcg@10": 0.02970586363322202,
+            "recall@10": 0.057147967625095025,
+            "coverage@10": 0.9472770845384679,
+            "long_tail_ratio@10": 0.2892635156284935
           }
         }
       }
@@ -387,6 +434,7 @@
         "ndcg@10": {
           "popularity": 0.0,
           "itemknn": 0.0180529231631873,
+          "itemknn_tuned": 0.00769835118489749,
           "sasrec": 0.006007956621029158,
           "ar_rec": 0.006471651132284456,
           "opq": 0.006491080448843688,
@@ -400,6 +448,7 @@
         "ndcg@10": {
           "popularity": 0.0,
           "itemknn": 0.019801588583213126,
+          "itemknn_tuned": 0.01659154385377709,
           "sasrec": 0.010515268982284054,
           "ar_rec": 0.020355030743596316,
           "opq": 0.012989247887106833,
@@ -413,6 +462,7 @@
         "ndcg@10": {
           "popularity": 0.0,
           "itemknn": 0.017955371500655286,
+          "itemknn_tuned": 0.020502959206587606,
           "sasrec": 0.013163905303132863,
           "ar_rec": 0.034325693469326984,
           "opq": 0.03440486743604427,
@@ -426,10 +476,25 @@
         "ndcg@10": {
           "popularity": 0.0,
           "itemknn": 0.015188615510958615,
+          "itemknn_tuned": 0.023144376578575907,
           "sasrec": 0.0138736062215741,
           "ar_rec": 0.03232924047534959,
           "opq": 0.028943729045905982,
           "hybrid": 0.031414270800277665
+        }
+      },
+      {
+        "min": 21,
+        "max": null,
+        "users": 7838,
+        "ndcg@10": {
+          "popularity": 0.01525467300998446,
+          "itemknn": 0.0324262929575866,
+          "itemknn_tuned": 0.05849511552960299,
+          "sasrec": 0.04655056193616785,
+          "ar_rec": 0.054754138158880306,
+          "opq": 0.09068952632921594,
+          "hybrid": 0.09552594067408493
         }
       }
     ],
@@ -453,6 +518,7 @@
         "ndcg@10": {
           "popularity": 0.007604945188277409,
           "itemknn": 0.041011554836222965,
+          "itemknn_tuned": 0.04998586515139498,
           "sasrec": 0.03212889199179839,
           "ar_rec": 0.040265013377541535,
           "opq": 0.05371566541591977,
@@ -468,6 +534,7 @@
         "ndcg@10": {
           "popularity": 0.005767539931942243,
           "itemknn": 0.023027778350512243,
+          "itemknn_tuned": 0.029679648164407088,
           "sasrec": 0.01883063127569319,
           "ar_rec": 0.030119835118313842,
           "opq": 0.031851705401048265,
@@ -483,6 +550,7 @@
         "ndcg@10": {
           "popularity": 0.002685035101044586,
           "itemknn": 0.01299202453978195,
+          "itemknn_tuned": 0.017472458437060977,
           "sasrec": 0.02755790989719823,
           "ar_rec": 0.027925685702168367,
           "opq": 0.06572865436340779,
@@ -506,6 +574,12 @@
         "mean_difference": -0.01872608726194545,
         "statistic": -18.039484700788957,
         "p_value": 3.1049540585158493e-72
+      },
+      "itemknn_tuned": {
+        "users": 22363,
+        "mean_difference": -0.012237141930464048,
+        "statistic": -11.724575612618837,
+        "p_value": 1.180724413373872e-31
       },
       "sasrec": {
         "users": 22363,
@@ -757,7 +831,7 @@
       "long_tail_ratio@10": {
         "mean_difference": 0.040009539566844055,
         "statistic": 2.194558206175309,
-        "p_value": 0.09538708491441392
+        "p_value": 0.0953870849144139
       }
     }
   }

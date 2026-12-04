@@ -4,9 +4,15 @@ models:
     runs:
       single: experiments/baselines_no_seen_pinned/pop/test
   itemknn:
-    label: ItemKNN
+    label: ItemKNN (mặc định)
     runs:
       single: experiments/baselines_no_seen_pinned/itemknn/test
+  # k = 20, shrink = 100 chọn trên validation ở src.arrec_vs_itemknn; ranking xuất bằng
+  # scripts/export_itemknn_rankings.py rồi chấm bằng src.evaluate.
+  itemknn_tuned:
+    label: ItemKNN (chọn trên validation)
+    runs:
+      single: experiments/rq4/itemknn_val_selected/test
   sasrec:
     label: SASRec-BCE
     runs:
@@ -36,7 +42,7 @@ segments:
   n_clusters: 3
   seed: 42
 hub_exposure:
-  # Đồ thị OPQ main_s42 do PR 1 xuất, hàng i ứng với item_id i + 1.
+  # Đồ thị OPQ main_s42 dựng trên CPU ở PR #18, hàng i ứng với item_id i + 1.
   adjacency: experiments/graph_hubness/adjacency.npy
   # Kiểm tra đồ thị bằng tổng bậc vào và 20 hub [item_id, bậc vào]. Adjacency dựng lại ở
   # môi trường khác có thể lệch vài láng giềng ngoài nhóm hub mà không đổi phép đo này.

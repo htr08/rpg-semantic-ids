@@ -2,20 +2,21 @@
 
 Các độ đo hệ gợi ý mô tả độ chính xác, độ phủ catalog, độ đa dạng và kết quả theo nhóm. Phân khúc người dùng dùng k-means trên hành vi train. Cùng một split test leave-last-out có 22.363 user và 12.101 item cho mọi mô hình. Xếp hạng giữ item đã xem. [Kết quả JSON và checksum](rq4_analysis.json) · [Định nghĩa các độ đo](../docs/evaluation.md)
 
-**Kết luận.** RPG có NDCG@10 cao nhất toàn tập (Hybrid 0,04548, OPQ 0,04194), nhưng mọi mô hình trừ ItemKNN dồn phần lớn top-10 vào nhóm head: 83,70% với OPQ, 79,70% với Hybrid, 73,14% với SASRec-BCE và 87,67% với AR-Rec, trong khi chỉ 43,32% nhãn test thuộc head. ItemKNN phủ 98,38% catalog và đưa 72,48% vị trí vào long-tail nhưng NDCG@10 chỉ 0,02322. Ở nhóm item đích có 0–5 tương tác train, RPG thấp (OPQ 0,00649, Hybrid 0,00790) so với ItemKNN (0,01805). Hybrid tăng NDCG@10 tương đối 8,42% so với OPQ và tăng coverage từ 41,58% lên 54,09%; mức tăng có ý nghĩa theo user (p = 4,00 × 10⁻⁹) nhưng chưa đạt ngưỡng 0,05 ở mức seed (Welch p = 0,062).
+**Kết luận.** RPG có NDCG@10 cao nhất toàn tập (Hybrid 0,04548, OPQ 0,04194), trên AR-Rec (0,03097) và ItemKNN chọn trên validation (0,02971). Mọi mô hình trừ ItemKNN cấu hình mặc định dồn phần lớn top-10 vào nhóm head: 87,67% với AR-Rec, 83,70% với OPQ, 79,70% với Hybrid, 73,14% với SASRec-BCE và 71,07% với ItemKNN chọn trên validation, trong khi chỉ 43,32% nhãn test thuộc head. ItemKNN mặc định (k = 100, shrink = 0) phủ 98,38% catalog và đưa 72,48% vị trí vào long-tail nhưng NDCG@10 chỉ 0,02322; chọn k và shrink trên validation tăng NDCG@10 lên 0,02971 và giảm long-tail xuống 28,93%, tức ItemKNN đổi độ phủ long-tail lấy độ chính xác. Ở nhóm item đích có 0–5 tương tác train, mọi mô hình đều thấp: ItemKNN mặc định cao nhất (0,01805), Hybrid (0,00790) và ItemKNN chọn trên validation (0,00770) gần nhau, OPQ 0,00649. Hybrid tăng NDCG@10 tương đối 8,42% so với OPQ và tăng coverage từ 41,58% lên 54,09%; mức tăng có ý nghĩa theo user (p = 4,00 × 10⁻⁹) nhưng chưa đạt ngưỡng 0,05 ở mức seed (Welch p = 0,062).
 
 ## Bảng so sánh chung
 
-Với SASRec và RPG, lấy trung bình metric của ba seed 42–44. Coverage là trung bình độ phủ của từng seed. Các cột NDCG@10, Coverage@10 và Long-tail@10 ghi độ lệch chuẩn mẫu khi có nhiều seed. AR-Rec dùng cấu hình đã chọn trên validation (max_len 2, min_support 0,0001, min_confidence 0,05). [Kết quả chọn cấu hình AR-Rec](ar_rec_sweep.md)
+Với SASRec và RPG, lấy trung bình metric của ba seed 42–44. Coverage là trung bình độ phủ của từng seed. Các cột NDCG@10, Coverage@10 và Long-tail@10 ghi độ lệch chuẩn mẫu khi có nhiều seed. AR-Rec dùng cấu hình đã chọn trên validation (max_len 2, min_support 0,0001, min_confidence 0,05). ItemKNN có hai bản: cấu hình mặc định của baseline (k = 100, shrink = 0) và cấu hình chọn trên validation từ lưới 30 cấu hình theo cùng tiêu chí với AR-Rec (k = 20, shrink = 100). Bản mặc định giữ lại làm đối chiếu. [Kết quả chọn cấu hình AR-Rec](ar_rec_sweep.md) · [Chọn cấu hình ItemKNN](arrec_vs_itemknn.md)
 
-RPG Hybrid dùng 24 mã từ embedding văn bản Sentence-T5 và 8 mã từ embedding SVD đồng xuất hiện tính trên train. Hai phần qua PCA whitening riêng rồi được nối và lượng tử hóa bằng FAISS `IVF1,PQ32x8`. Mỗi mô hình RPG dùng một bộ semantic ID cố định cho cả ba seed train. [Thiết kế Hybrid và nguồn checkpoint (PR #20)](https://github.com/htr08/rpg-semantic-ids/pull/20)
+RPG Hybrid dùng 24 mã từ embedding văn bản Sentence-T5 và 8 mã từ embedding SVD đồng xuất hiện tính trên train. Hai phần qua PCA whitening riêng rồi được nối và lượng tử hóa bằng FAISS `IVF1,PQ32x8`. Mỗi mô hình RPG dùng một bộ semantic ID cố định cho cả ba seed train. [Thiết kế Hybrid và nguồn checkpoint](decisions.md)
 
-Điểm RPG trong bảng được bộ chấm chung tính lại từ ranking xuất từ checkpoint, nên NDCG@10 từng seed lệch tối đa khoảng 0,00017 so với số ghi lúc train (Hybrid seed 42: 0,04574 so với 0,04591). Nguyên nhân là giải mã đồ thị của RPG lấy điểm bắt đầu ngẫu nhiên. [Phép thử seed giải mã](https://github.com/htr08/rpg-semantic-ids/blob/5c7645e493b5abe4792b90e807d40d6e85da5f2e/docs/evaluation.md#độ-nhạy-với-seed-giải-mã)
+Điểm RPG trong bảng được bộ chấm chung tính lại từ ranking xuất từ checkpoint, nên NDCG@10 từng seed lệch tối đa khoảng 0,00017 so với số ghi lúc train (Hybrid seed 42: 0,04574 so với 0,04591). Chênh lệch này có thể do RNG của bộ giải mã đồ thị (lấy điểm bắt đầu ngẫu nhiên) và do môi trường chạy; hai nguồn này chưa tách được. Riêng seed giải mã, đo trên `hyb_s42`, cho độ lệch chuẩn khoảng 0,00007. [Phép thử seed giải mã](https://github.com/htr08/rpg-semantic-ids/blob/5c7645e493b5abe4792b90e807d40d6e85da5f2e/docs/evaluation.md#độ-nhạy-với-seed-giải-mã)
 
 | Mô hình | Recall@5 | Recall@10 | NDCG@5 | NDCG@10 | Coverage@10 | Long-tail@10 | Đa dạng danh mục@10 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Popularity | 0,00720 | 0,01145 | 0,00398 | 0,00535 | 0,08% | 0,00% | 0,933 |
-| ItemKNN | 0,02661 | 0,04440 | 0,01743 | 0,02322 | **98,38%** | **72,48%** | 0,890 |
+| ItemKNN (mặc định) | 0,02661 | 0,04440 | 0,01743 | 0,02322 | **98,38%** | **72,48%** | 0,890 |
+| ItemKNN (chọn trên validation) | 0,03416 | 0,05715 | 0,02235 | 0,02971 | 94,73% | 28,93% | 0,850 |
 | SASRec-BCE | 0,02975 | 0,05192 | 0,01535 | 0,02243 ± 0,00025 | (91,41 ± 1,62)% | (26,86 ± 3,37)% | 0,890 |
 | AR-Rec | 0,03568 | 0,05621 | 0,02440 | 0,03097 | 23,54% | 12,33% | 0,873 |
 | RPG OPQ | 0,04929 | 0,07277 | 0,03438 | 0,04194 ± 0,00184 | (41,58 ± 8,96)% | (16,30 ± 2,02)% | 0,825 |
@@ -23,7 +24,7 @@ RPG Hybrid dùng 24 mã từ embedding văn bản Sentence-T5 và 8 mã từ emb
 
 So với OPQ, Hybrid tăng NDCG@10 tương đối **8,42% (+0,00353)**, phủ thêm **12,51 điểm phần trăm** catalog và tăng **4,00 điểm phần trăm** long-tail. Đa dạng danh mục trong mỗi danh sách giảm từ 0,825 xuống 0,808. Popularity luôn đề xuất cùng 10 item nên có thể có đa dạng nội danh sách cao dù coverage thấp.
 
-Nhóm head gồm khoảng 20% catalog phổ biến nhất theo train, chiếm **60,39% tương tác train** và **43,32% nhãn test**. Mốc long-tail tương ứng là **39,61%** và **56,68%**. So với hai mốc này, mọi mô hình trừ ItemKNN dồn top-10 vào head nhiều hơn: long-tail@10 của SASRec-BCE là 26,86%, Hybrid 20,30%, OPQ 16,30%, AR-Rec 12,33% và Popularity 0%. ItemKNN đưa 72,48% vị trí vào long-tail và phủ 98,38% catalog.
+Nhóm head gồm khoảng 20% catalog phổ biến nhất theo train, chiếm **60,39% tương tác train** và **43,32% nhãn test**. Mốc long-tail tương ứng là **39,61%** và **56,68%**. So với hai mốc này, mọi mô hình trừ ItemKNN mặc định dồn top-10 vào head nhiều hơn: long-tail@10 của ItemKNN chọn trên validation là 28,93%, SASRec-BCE 26,86%, Hybrid 20,30%, OPQ 16,30%, AR-Rec 12,33% và Popularity 0%. ItemKNN mặc định đưa 72,48% vị trí vào long-tail và phủ 98,38% catalog.
 
 ### Kiểm định theo user
 
@@ -32,7 +33,8 @@ Lấy trung bình NDCG@10 qua các seed của từng mô hình cho từng user, 
 | Mô hình so với OPQ | Δ NDCG@10 | t | p-value |
 |---|---:|---:|---:|
 | Popularity | −0,03660 | −34,52 | 1,61 × 10⁻²⁵⁴ |
-| ItemKNN | −0,01873 | −18,04 | 3,10 × 10⁻⁷² |
+| ItemKNN (mặc định) | −0,01873 | −18,04 | 3,10 × 10⁻⁷² |
+| ItemKNN (chọn trên validation) | −0,01224 | −11,72 | 1,18 × 10⁻³¹ |
 | SASRec-BCE | −0,01952 | −21,94 | 1,42 × 10⁻¹⁰⁵ |
 | AR-Rec | −0,01097 | −10,32 | 6,25 × 10⁻²⁵ |
 | **RPG Hybrid** | **+0,00353** | **5,89** | **4,00 × 10⁻⁹** |
@@ -41,16 +43,17 @@ Lấy trung bình NDCG@10 qua các seed của từng mô hình cho từng user, 
 
 ## Cold-start theo tần suất item đích
 
-Chia nhóm theo số lần item đúng xuất hiện trong train. Bốn nhóm dưới đây có 14.525 user. 7.838 user còn lại có item đích xuất hiện hơn 20 lần trong train.
+Chia nhóm theo số lần item đúng xuất hiện trong train. Năm nhóm dưới đây phủ đủ 22.363 user; nhóm cuối gồm 7.838 user (35,05%) có item đích xuất hiện hơn 20 lần trong train.
 
-| Tần suất train | User | Popularity | ItemKNN | SASRec-BCE | AR-Rec | RPG OPQ | RPG Hybrid |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 0–5 | 6.197 | 0,00000 | **0,01805** | 0,00601 | 0,00647 | 0,00649 | 0,00790 |
-| 6–10 | 4.261 | 0,00000 | 0,01980 | 0,01052 | **0,02036** | 0,01299 | 0,01692 |
-| 11–15 | 2.538 | 0,00000 | 0,01796 | 0,01316 | 0,03433 | 0,03440 | **0,03904** |
-| 16–20 | 1.529 | 0,00000 | 0,01519 | 0,01387 | **0,03233** | 0,02894 | 0,03141 |
+| Tần suất train | User | Popularity | ItemKNN (mặc định) | ItemKNN (chọn trên validation) | SASRec-BCE | AR-Rec | RPG OPQ | RPG Hybrid |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0–5 | 6.197 | 0,00000 | **0,01805** | 0,00770 | 0,00601 | 0,00647 | 0,00649 | 0,00790 |
+| 6–10 | 4.261 | 0,00000 | 0,01980 | 0,01659 | 0,01052 | **0,02036** | 0,01299 | 0,01692 |
+| 11–15 | 2.538 | 0,00000 | 0,01796 | 0,02050 | 0,01316 | 0,03433 | 0,03440 | **0,03904** |
+| 16–20 | 1.529 | 0,00000 | 0,01519 | 0,02314 | 0,01387 | **0,03233** | 0,02894 | 0,03141 |
+| > 20 | 7.838 | 0,01525 | 0,03243 | 0,05850 | 0,04655 | 0,05475 | 0,09069 | **0,09553** |
 
-NDCG@10 của Hybrid cao hơn OPQ ở cả bốn nhóm cold-start. Với nhóm 0–5, ItemKNN đạt 0,01805 so với 0,00790 của Hybrid. AR-Rec dẫn đầu hai nhóm 6–10 và 16–20.
+NDCG@10 của Hybrid cao hơn OPQ ở cả năm nhóm. Với nhóm 0–5, ItemKNN mặc định đạt 0,01805; Hybrid (0,00790) và ItemKNN chọn trên validation (0,00770) gần nhau. AR-Rec dẫn đầu hai nhóm 6–10 và 16–20. Ở nhóm trên 20 lượt, RPG cách xa các mô hình còn lại (Hybrid 0,09553, OPQ 0,09069, ItemKNN chọn trên validation 0,05850).
 
 ## Phân khúc người dùng
 
@@ -62,11 +65,11 @@ K-means tạo ba nhóm với seed 42 và 20 lần khởi tạo. Ba đặc trưng
 | 2 — ngắn, đa dạng | 14.671 | 4,35 | 0,969 | 52,67% |
 | 3 — dài, thiên về item phổ biến | 4.786 | 16,29 | 0,933 | 68,25% |
 
-| Nhóm | Popularity | ItemKNN | SASRec-BCE | AR-Rec | RPG OPQ | RPG Hybrid |
-|---|---:|---:|---:|---:|---:|---:|
-| 1 | 0,00760 | 0,04101 | 0,03213 | 0,04027 | 0,05372 | **0,06079** |
-| 2 | 0,00577 | 0,02303 | 0,01883 | 0,03012 | 0,03185 | **0,03565** |
-| 3 | 0,00269 | 0,01299 | 0,02756 | 0,02793 | 0,06573 | **0,06629** |
+| Nhóm | Popularity | ItemKNN (mặc định) | ItemKNN (chọn trên validation) | SASRec-BCE | AR-Rec | RPG OPQ | RPG Hybrid |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0,00760 | 0,04101 | 0,04999 | 0,03213 | 0,04027 | 0,05372 | **0,06079** |
+| 2 | 0,00577 | 0,02303 | 0,02968 | 0,01883 | 0,03012 | 0,03185 | **0,03565** |
+| 3 | 0,00269 | 0,01299 | 0,01747 | 0,02756 | 0,02793 | 0,06573 | **0,06629** |
 
 Hybrid tăng NDCG@10 nhiều nhất ở nhóm 1 (+0,00707). Nhóm 2 chiếm **65,60%** số user và có NDCG@10 thấp nhất trong ba nhóm với cả OPQ và hybrid. Ở nhóm 3, mức tăng từ OPQ sang hybrid chỉ khoảng 0,00056.
 
@@ -89,12 +92,15 @@ Với OPQ seed 42, tỉ lệ vị trí của 20 hub gấp 2,61 lần phần củ
 
 Đặt ranking và kết quả của bộ chấm chung theo cấu hình phân tích. Với RPG, xuất sáu lượt checkpoint về `experiments/rpg_ranking_export/{main_s42,main_s43,main_s44,hyb_s42,hyb_s43,hyb_s44}/test` bằng `scripts.run_rpg` với cờ `--checkpoint` và `--rankings-output`. Dùng `--sent_emb_model=x/hyb` cho các lượt lai. Chấm từng ranking bằng `src.evaluate --split test --ks 5 10` để tạo `metrics.json` và `per_user.csv`. [Cấu hình phân tích](../configs/rq4_analysis.yaml) · [Hướng dẫn xuất ranking (PR #21)](https://github.com/htr08/rpg-semantic-ids/blob/5c7645e493b5abe4792b90e807d40d6e85da5f2e/docs/evaluation.md#xuất-ranking-test-từ-checkpoint-rpg)
 
-Tệp `adjacency.npy` lấy từ lượt dựng đồ thị OPQ seed 42 ở RQ3. SHA-256 của tệp được ghi trong báo cáo JSON để truy nguồn. Adjacency dựng lại ở môi trường khác (phiên bản PyTorch, CPU/GPU) có thể khác vài láng giềng, nên kiểm tra đầu vào so tổng bậc vào (2.408.099) và 20 hub kèm bậc vào với cấu hình. Khi hai đại lượng này khớp, số lần xuất hiện của 20 hub không đổi; Spearman tính trên toàn catalog có thể lệch nhẹ. Dùng `--artifacts-root` khi file ranking và adjacency nằm ngoài checkout đang chạy. Với AR-Rec, chạy cấu hình đã chọn và chấm như sau. [Dựng adjacency tham chiếu (PR #18)](https://github.com/htr08/rpg-semantic-ids/pull/18)
+Tệp `adjacency.npy` lấy từ lượt dựng đồ thị OPQ seed 42 ở RQ3. SHA-256 của tệp được ghi trong báo cáo JSON để truy nguồn. Adjacency dựng lại ở môi trường khác (phiên bản PyTorch, CPU/GPU) có thể khác vài láng giềng, nên kiểm tra đầu vào so tổng bậc vào (2.408.099) và 20 hub kèm bậc vào với cấu hình. Khi hai đại lượng này khớp, số lần xuất hiện của 20 hub không đổi; Spearman tính trên toàn catalog có thể lệch nhẹ. Dùng `--artifacts-root` khi file ranking và adjacency nằm ngoài checkout đang chạy. Với AR-Rec và ItemKNN chọn trên validation, chạy cấu hình đã chọn và chấm như sau. `scripts.export_itemknn_rankings` dựng lại cấu hình trong `reports/arrec_vs_itemknn.json` và chỉ ghi ranking khi Recall/NDCG khớp số đã báo cáo; ItemKNN dùng phép tính float32 nên cần đúng phiên bản NumPy/SciPy trong `requirements.txt` (môi trường khác lệch khoảng 10⁻⁴). [Dựng adjacency tham chiếu (PR #18)](https://github.com/htr08/rpg-semantic-ids/pull/18)
 
 ```bash
 python -m src.ar_rec --split test --min-support 0.0001 --min-confidence 0.05 --max-len 2 \
   --ks 5 10 --output-dir experiments/rq4/ar_rec/test
 python -m src.evaluate --rankings experiments/rq4/ar_rec/test/rankings.jsonl --model-name ar_rec \
   --split test --ks 5 10 --output-dir experiments/rq4/ar_rec/test
+python -m scripts.export_itemknn_rankings
+python -m src.evaluate --rankings experiments/rq4/itemknn_val_selected/test/rankings.jsonl \
+  --model-name itemknn_val_selected --split test --ks 5 10 --output-dir experiments/rq4/itemknn_val_selected/test
 python -m scripts.analyze_rq4 --output reports/rq4_analysis.json --figures-dir reports/figures
 ```

@@ -9,7 +9,7 @@ from sklearn.exceptions import ConvergenceWarning
 
 from scripts.analyze_rq4 import (
     METRICS, analyze, compare_training_seeds, exposure, graph_indegree, group_scores,
-    format_p_value, load_model, reference_graph, segment_users,
+    cold_start_by_model, format_p_value, load_model, reference_graph, segment_users,
 )
 from src.evaluate import build_evaluation_context, main as evaluate
 from src.preprocessing import sha256_file, write_json, write_jsonl
@@ -176,7 +176,8 @@ def test_analyze_uses_shared_scorer_and_checks_reference_graph(tmp_path):
     assert counts["opq"].sum() == 30
     assert report["popularity_baseline"]["train_interaction_head_share"] == 0.8
     cold = report["cold_start"]["groups"]
-    assert [group["users"] for group in cold] == [3, 0, 0, 0]
+    assert [group["users"] for group in cold] == [3, 0, 0, 0, 0]
+    assert cold[-1]["min"] == 21 and cold[-1]["max"] is None
     assert cold[0]["ndcg@10"]["opq"] == pytest.approx(5 / 6)
     assert cold[0]["ndcg@10"]["other"] == pytest.approx(1 / 6)
     assert sum(g["users"] for g in report["segmentation"]["groups"]) == 3
@@ -214,3 +215,16 @@ def test_reference_graph_ignores_changes_outside_hubs():
 ])
 def test_p_value_format_matches_report(p_value, text):
     assert format_p_value(p_value) == text
+
+
+def test_cold_start_adds_group_above_last_threshold():
+    from collections import Counter
+    # Item đích có 0, 3, 25 và 40 lượt train: hai user cuối thuộc nhóm trên 20.
+    split = {1: {"target": 1}, 2: {"target": 2}, 3: {"target": 3}, 4: {"target": 4}}
+    train_counts = Counter({2: 3, 3: 25, 4: 40})
+    scores = {"a": np.array([1.0, 0.5, 0.25, 0.75]), "b": np.zeros(4)}
+    groups = cold_start_by_model([1, 2, 3, 4], scores, split, train_counts)["groups"]
+    assert sum(group["users"] for group in groups) == 4
+    last = groups[-1]
+    assert (last["min"], last["max"], last["users"]) == (21, None, 2)
+    assert last["ndcg@10"] == {"a": pytest.approx(0.5), "b": 0.0}
