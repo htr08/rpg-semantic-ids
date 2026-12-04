@@ -263,6 +263,21 @@ python -m adapters.load_ids emb --processed-dir <processed> --npy data/processed
 
 Phụ thuộc: `gensim==4.3.3` (đã ghim trong `requirements.txt`). Tái lập: item2vec cho cùng kết quả theo seed với `workers = 1` (đã kiểm giữa các giá trị `PYTHONHASHSEED`); SHA-256 của file SVD chỉ khớp khi cùng số luồng BLAS, khác số luồng làm các phần tử lệch cỡ 1e-11.
 
+## Phân tích đồ thị giải mã RPG (phần B)
+
+`src.graph` dựng lại đồ thị OPQ trên CPU. Lấy checkpoint `main_s42` và file OPQ `.sem_ids` từ gói RPG trên Drive của A. Module đối chiếu ASIN với catalog và kiểm tra bộ chia trước khi chạy. Cấu hình Beauty dùng 200 ứng viên mỗi item. [Cấu hình nhóm](configs/rpg_main.yaml#L29) · [Lệnh Beauty của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/README.md)
+
+```bash
+python -m src.graph \
+  --checkpoint "experiments/graph_hubness/main_s42-run_rpg.py-Nov-14-2026_16-24-f3eab8.pth" \
+  --semantic-ids "experiments/graph_hubness/sentence-t5-base_OPQ32,IVF1,PQ32x8.sem_ids" \
+  --output reports/graph_hubness.json \
+  --figure reports/figures/graph_hubness.png \
+  --adjacency-output experiments/graph_hubness/adjacency.npy
+```
+
+`src.graph` sinh `experiments/graph_hubness/adjacency.npy` qua `--adjacency-output`. Hàng `i` ứng với `item_id = i + 1`, giá trị là `item_id` theo `id_mapping.json`: mã được xếp theo thứ tự `items.jsonl` của nhóm, và phép đối chiếu với mã gốc không kiểm việc ánh xạ sang ID nội bộ của RPG. Báo cáo có lệnh kiểm tra adjacency với mã gốc, tái tạo hai đồ thị đối chứng và chạy Louvain qua mười seed. [Báo cáo RQ3](reports/graph_hubness.md) · [Mã dựng đồ thị của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/genrec/models/RPG/model.py#L144-L227)
+
 ## Đối chiếu luật và k-means với semantic ID (phần C)
 
 ```powershell

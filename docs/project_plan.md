@@ -192,7 +192,7 @@ Thư mục môi trường ảo không được commit (đã có trong `.gitignor
 
 - Huấn luyện bằng `main.py` của `RPG_KDD2025` với siêu tham số theo paper (d = 448, FFN 1024, 4 head, τ = 0,03, batch 256, lr 0,01, early stopping 20 epoch), seed {42, 43, 44}; không sửa kiến trúc hay loss. Kiến trúc vẫn phải được hiểu và trình bày (embedding theo codebook, mean pooling, Transformer 2 lớp, đầu MLP từng vị trí, loss MTP).
 - Adapter (`adapters/`): nạp file `semantic_ids.npy` hoặc embedding tự tạo vào code gốc thay cho bước tạo ID mặc định. Kiểm tra bằng cách nạp lại chính ID OPQ của code gốc và xác nhận kết quả không đổi.
-- Giải mã: kết quả chính dùng giải mã đồ thị của code gốc (k, q theo paper). B dựng lại đồ thị kNN (FAISS, k = 100) từ embedding token của checkpoint để phân tích RQ3 và thử đồ thị giảm hub; đồ thị tự dựng cộng giải mã tự viết phải cho NDCG gần code gốc thì mới được dùng để phân tích.
+- Giải mã: kết quả chính dùng giải mã đồ thị của code gốc. B dựng lại đồ thị từ embedding token của checkpoint theo hàm tương đồng của RPG và cấu hình Beauty thực tế (`n_edges = 200`). Khi chạy lại giải mã bằng đồ thị tự dựng, đối chiếu NDCG với code gốc trước khi so sánh kết quả gợi ý.
 
 #### d) Khai phá mẫu mua kèm (FP-Growth, PrefixSpan)
 
@@ -212,7 +212,7 @@ Thư mục môi trường ảo không được commit (đã có trong `.gitignor
 
 #### f) Phân tích đồ thị kNN (RQ3)
 
-- Đồ thị: đỉnh là item, mỗi đỉnh nối tới k = 100 láng giềng theo độ tương đồng embedding token (như paper); phân tích bậc vào trên đồ thị có hướng, phát hiện cộng đồng trên bản vô hướng.
+- Đồ thị: đỉnh là item; mỗi hàng giữ 200 ứng viên có điểm cao nhất theo độ tương đồng embedding token như lần chạy RPG trên Beauty. Khi phân tích bậc vào trên đồ thị có hướng và khi chuyển sang vô hướng để tìm cộng đồng, bỏ cạnh tự nối và đỉnh đệm.
 - Hubness: phân bố bậc vào, độ lệch (skewness), danh sách 20 hub; hub có phải sản phẩm phổ biến không (tương quan với số tương tác train); hub có bị gợi ý quá mức không (tương quan với tần suất xuất hiện trong top-10 của RPG).
 - Cộng đồng: Louvain trên đồ thị vô hướng; modularity; NMI giữa cộng đồng và danh mục; so với cụm k-means của C.
 - Nâng cấp phụ: đồ thị mutual kNN hoặc giới hạn bậc vào; đo lại NDCG, coverage, tỉ lệ long-tail và hubness; không cần train lại.
@@ -286,7 +286,7 @@ Lịch tính từ thứ Sáu 6/11. Tuần 1 giữ nguyên như đã thực hiệ
 | Ngày | Thành viên A (Semantic ID & Mô hình) | Thành viên B (Dữ liệu, Đánh giá & Đồ thị) | Thành viên C (Khai phá mẫu & Phân cụm) |
 |---|---|---|---|
 | T6 13/11 | Chạy RPG code gốc, cấu hình chính (`sentence-t5-base`, m = 32), seed 42 (chạy đêm). Đọc mã nguồn `genrec/models/RPG`: tìm chỗ tạo semantic ID và chỗ đọc embedding. | Hoàn thiện module đánh giá: chấm Recall/NDCG trên top-K xuất từ mọi mô hình; thêm coverage, tỉ lệ long-tail, độ đa dạng danh mục trong top-10; unit test. | Viết AR-Rec: khớp tiền đề ⊆ lịch sử user, xếp hạng hậu quả theo confidence × lift, bổ sung Popularity; đánh giá leave-last-out. |
-| T7 14/11 | Viết adapter nạp `semantic_ids.npy` hoặc embedding tự tạo; kiểm tra bằng cách nạp lại chính ID của code gốc. | Dựng đồ thị kNN (FAISS, k = 100) từ embedding token của ID OPQ; thử trước với embedding ngẫu nhiên. | Quét min_support/min_confidence cho AR-Rec, chọn trên validation; phân tích nguyên nhân luật thưa (độ dài chuỗi 8,87). |
+| T7 14/11 | Viết adapter nạp `semantic_ids.npy` hoặc embedding tự tạo; kiểm tra bằng cách nạp lại chính ID của code gốc. | Dựng đồ thị OPQ theo trung bình cosine token của RPG với 200 ứng viên mỗi hàng. Đối chiếu với trọng số token ngẫu nhiên. | Quét min_support/min_confidence cho AR-Rec, chọn trên validation; phân tích nguyên nhân luật thưa (độ dài chuỗi 8,87). |
 | CN 15/11 | Đặt chạy seed 43, 44 (chạy đêm). Họp tuần: A trình bày kiến trúc RPG đọc từ code gốc, vẽ lại sơ đồ. | Họp tuần: B trình bày đánh giá và đồ thị. | Họp tuần: C trình bày FP-Growth và AR-Rec. Mỗi thành viên vẽ lại được luồng dữ liệu của hai phần kia. |
 | T2 16/11 | Viết tokenizer PQ, RQ (cùng m = 32, codebook 256) và token ngẫu nhiên; lưu 4 file semantic ID. | Phân bố bậc vào, độ lệch (hubness), 20 hub hàng đầu; hub có phải sản phẩm phổ biến không. | PrefixSpan trên chuỗi train có thứ tự; số mẫu theo min-support; so mẫu tuần tự với luật không thứ tự. |
 | T3 17/11 | **Cổng 2:** so NDCG@10 với 0,0429; adapter cho cùng kết quả. Đo độ đo cụm cho 4 cách tạo ID: purity, NMI theo danh mục lá và thương hiệu, tỉ lệ va chạm, entropy codebook. | **Cổng 2** (cùng A): kiểm tra metric của code gốc khớp `src/evaluate.py` trên cùng top-K. | Phân cụm phân cấp (Ward, mẫu 5.000) và DBSCAN (cosine, eps từ k-distance) trên PCA-50; bảng silhouette / Davies–Bouldin / số cụm / tỉ lệ nhiễu. |
