@@ -136,7 +136,6 @@ python -m scripts.paired_t_test \
 Đầu ra cho biết số user, chênh lệch trung bình (RPG trừ SASRec), thống kê t và p-value.
 Nếu mọi chênh lệch bằng nhau, thống kê t là `null`. Khi hai bên giống hệt nhau,
 p-value ghi 1. Khi chênh lệch là hằng số khác 0, p-value ghi `null`.
-K3 chờ ranking test của RPG từ A.
 
 ### Cold-start theo tần suất sản phẩm
 
@@ -225,17 +224,106 @@ python -m scripts.evaluate_sasrec_paper \
   --output-dir experiments/sasrec_paper_pr10
 ```
 
+Bộ chấm chung quy đổi item về mapping của B, giữ item đã xem và xuất điểm theo user.
 Bộ chấm S³-Rec gốc cho test NDCG@10 **0,0317 ± 0,0001**, so với mốc
 **0,0318** ở Table 2. Điểm này dùng để đối chiếu paper.
 [Mã nguồn S³-Rec đã pin](https://github.com/aHuiWang/CIKM2020-S3Rec/tree/49a890dcb516c9ed3126564495234ea74d5cd566) ·
 [Kết quả theo seed](../reports/sasrec_paper_common.json).
 
-## Đối chiếu với điểm RPG của A
+## Xuất ranking test từ checkpoint RPG
 
-Code RPG gốc tại commit `7dcf95c` giữ item đã xem trong `generate`/`evaluate`.
-Để đối chiếu các run đã log, cần ranking của A theo cùng mapping và bộ chia.
-Baseline SASRec dùng checkpoint từ S³-Rec, chọn theo validation NDCG@20 với
-patience 10. Khi chấm bằng bộ chấm dự án, `scripts.evaluate_sasrec_paper` quy đổi
-item ID, giữ item đã xem và xuất kết quả theo user theo mapping B.
-Xem [JSON kết quả SASRec](../reports/sasrec_paper_common.json) và
-[JSON kết quả Popularity và ItemKNN](../reports/baselines_cpu_no_seen.json).
+Chuẩn bị code RPG gốc tại commit `7dcf95c` và các phụ thuộc của repo đó như trong README.
+Trình chạy mặc định dùng `/content/RPG_KDD2025` trên Colab. Đặt
+`RPG_KDD2025_DIR` hoặc truyền `--repo` nếu clone ở vị trí khác.
+Giải nén gói A bàn giao, giữ cấu trúc `cache/`, `ckpt/` và `results/` bên dưới thư mục
+`--root`. Trong cache cần có hai file raw Beauty, cache dữ liệu đã xử lý và `.sem_ids`
+tương ứng với checkpoint. Giữ `results/<run_gốc>.json` để script lấy best epoch và
+điểm validation lúc chọn checkpoint. Chuẩn bị dữ liệu nhóm theo [hợp đồng dữ liệu](data_contract.md).
+
+```bash
+python -m scripts.run_rpg \
+  --root experiments/rpg_ranking_export --seed 42 \
+  --checkpoint experiments/rpg_ranking_export/ckpt/main_s42/main_s42-run_rpg.py-Nov-14-2026_16-24-f3eab8.pth \
+  --run_id main_s42_rankings \
+  --rankings-output experiments/rpg_ranking_export/main_s42/test/rankings.jsonl
+
+python -m src.evaluate \
+  --rankings experiments/rpg_ranking_export/main_s42/test/rankings.jsonl \
+  --model-name main_s42 --split test --ks 5 10 \
+  --output-dir experiments/rpg_ranking_export/main_s42/test
+```
+
+Với checkpoint hybrid, truyền thêm `--sent_emb_model=x/hyb`. Mỗi ID lai có 24 mã
+từ embedding văn bản sentence-t5 và 8 mã từ embedding hành vi SVD trên lịch sử
+train. Hai phần được PCA whiten riêng trước khi lượng tử hóa. Dùng file `.pth` và
+`.sem_ids` tương ứng từ gói A. [Thiết kế ID lai và nguồn dữ liệu](../reports/decisions.md).
+ID có số mã khác 32, ví dụ `text24`, truyền thêm `--n_codebook=24`; script lấy file
+`text24_OPQ24,IVF1,PQ24x8.sem_ids` và ghi checksum của đúng file đó.
+
+Chế độ export chấm test trên một tiến trình với `steps=0`. Script đối chiếu
+mapping, lịch sử và nhãn trong cả split lẫn batch thực tế. Top-10 giữ item đã xem.
+Trong split này không nhãn test nào là item đã xem (0/22.363, validation cũng vậy),
+nên item đã xem nằm trong top-10 luôn là lượt trượt; `users_with_seen_item_in_top_10`
+trong báo cáo tổng hợp đếm số user có ít nhất một vị trí như vậy.
+Script kiểm tra Recall và NDCG bằng bộ chấm chung trước khi ghi JSONL. Kết quả
+`results/<run_id>.json` lưu seed giải mã, checksum đầu vào và ranking, thiết bị,
+phiên bản PyTorch và batch size. Khi xuất ranking, tên mặc định là
+`<run_gốc>_rankings`, đúng tên `scripts.summarize_rpg_rankings` đọc. Chỉ khi `--seed`
+khác seed train của run gốc (lấy từ `results/<run_gốc>.json`, không có thì từ hậu tố
+`_s<seed>`), tên mới thêm `_s<seed>`. Cờ `--overwrite_results` cho phép thay cả JSON
+kết quả lẫn ranking. Các cờ mới nhận cả kiểu gạch dưới (`--rankings_output`,
+`--processed_dir`, `--splits_dir`) để cùng kiểu với `--run_id`, `--sent_emb_model`.
+
+Lượt export vẫn ghi một dòng vào `results/log.csv` dưới `--root`, với `gpu_hours` là
+thời gian chấm thật. JSON của lượt này có `"mode": "evaluate_only"` và tên run kết thúc
+bằng `_rankings`, `_rankings_s<seed>` hoặc `_salvage`; khi cộng ngân sách train,
+bỏ các dòng này.
+
+### Độ nhạy với seed giải mã
+
+Đồ thị RPG lấy các điểm bắt đầu ngẫu nhiên. Lượt export `main_s42` trên RTX 4060
+và lượt A chấm lại checkpoint đó với cùng seed 42 trên Colab lệch khoảng
+1,8 × 10⁻⁹ ở NDCG@10. Các lượt chấm khác dùng checkpoint hoặc seed giải mã khác.
+
+Giữ cố định checkpoint `hyb_s42`, RTX 4060, PyTorch 2.8.0+cu129, batch size 32
+và cùng split test. Ba seed giải mã 42–44 cho NDCG@10 trong khoảng
+**0,04573678–0,04587686**, với độ lệch chuẩn mẫu **0,00007144**. Recall@10
+có độ lệch chuẩn mẫu **0,00018072**. Lượt A ghi khi train đạt NDCG@10 **0,04590549**.
+Phép thử cho biết mức dao động do seed giải mã ở một checkpoint. Chênh lệch với
+lượt A ghi lúc train vẫn chưa được tách theo trạng thái RNG và môi trường.
+
+### Tạo lại báo cáo xuất ranking
+
+Lặp lệnh xuất và chấm ở trên cho `main_s42/43/44` và `hyb_s42/43/44` với seed
+tương ứng; tên mặc định đã là `<run_gốc>_rankings`, nên có thể bỏ `--run_id`. Giữ
+ranking và `metrics.json` dưới `<run_gốc>/test/`.
+
+Phép thử RNG giữ nguyên checkpoint `hyb_s42`, chỉ đổi `--seed` thành 43 và 44.
+Mỗi lượt dùng tên run riêng và ghi ranking vào `<run_id>/test/rankings.jsonl`
+dưới `--root`. Script tổng hợp đọc ranking theo đúng vị trí này, không dùng
+đường dẫn ghi trong JSON, nên chạy được từ thư mục bất kỳ.
+
+```bash
+for SEED in 43 44; do
+  python -m scripts.run_rpg \
+    --root experiments/rpg_ranking_export --seed $SEED --sent_emb_model=x/hyb \
+    --checkpoint experiments/rpg_ranking_export/ckpt/hyb_s42/hyb_s42-run_rpg.py-Nov-26-2026_18-30-6c3d46.pth \
+    --run_id hyb_s42_rng_review_s$SEED \
+    --rankings-output experiments/rpg_ranking_export/hyb_s42_rng_review_s$SEED/test/rankings.jsonl
+done
+
+python -m scripts.summarize_rpg_rankings \
+  --root experiments/rpg_ranking_export \
+  --rng-export experiments/rpg_ranking_export/results/hyb_s42_rng_review_s43.json \
+  --rng-export experiments/rpg_ranking_export/results/hyb_s42_rng_review_s44.json
+```
+
+Script kiểm tra checksum và ghép sáu JSON lượt gốc, sáu JSON lượt export, ranking
+và kết quả của bộ chấm chung. JSON export thiếu `inference_seed` hoặc
+`test_split_file_sha256` bị từ chối. Ngoại lệ duy nhất là sáu lượt chính, chạy
+trước khi `run_rpg` ghi hai khóa này: chúng thiếu cả hai khóa, được đánh dấu
+`"export_metadata": "legacy"` trong báo cáo, và split test của chúng được đối chiếu
+qua checksum ghi trong `metrics.json` của bộ chấm chung. Các file `main_s42_salvage.json`,
+`main_s43_salvage.json` trong gói A cung cấp lượt đối chiếu bổ sung. Có thể
+bỏ hai cờ `--rng-export` để chỉ tổng hợp sáu lượt chính.
+[Kết quả và checksum](../reports/rpg_ranking_exports.json).
