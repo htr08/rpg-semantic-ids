@@ -11,8 +11,9 @@
   "sample_algorithms": [
     {
       "algorithm": "ward",
+      "dim": 50,
       "k": 64,
-      "seconds": 0.966,
+      "seconds": 3.858,
       "noise_ratio": 0.0,
       "n_clusters": 64,
       "size_min": 26,
@@ -21,12 +22,21 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.0338,
       "silhouette": 0.112274,
-      "davies_bouldin": 2.618989
+      "davies_bouldin": 2.618989,
+      "token_alignment": {
+        "ari_first_token": 0.007381161396125977,
+        "shared_within": 0.27425633837725577,
+        "shared_between": 0.14090027723757897,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 234011,
+        "pairs_between": 12263489
+      }
     },
     {
       "algorithm": "kmeans",
+      "dim": 50,
       "k": 64,
-      "seconds": 0.804,
+      "seconds": 27.888,
       "noise_ratio": 0.0,
       "n_clusters": 64,
       "size_min": 24,
@@ -35,12 +45,44 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.036,
       "silhouette": 0.158318,
-      "davies_bouldin": 2.508221
+      "davies_bouldin": 2.508221,
+      "token_alignment": {
+        "ari_first_token": 0.007221268155590737,
+        "shared_within": 0.28346115784265213,
+        "shared_between": 0.1408137201181177,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 226352,
+        "pairs_between": 12271148
+      }
+    },
+    {
+      "algorithm": "kmeans",
+      "dim": 768,
+      "k": 64,
+      "seconds": 78.362,
+      "noise_ratio": 0.0,
+      "n_clusters": 64,
+      "size_min": 22,
+      "size_median": 71.5,
+      "size_max": 170,
+      "n_singletons": 0,
+      "largest_cluster_fraction": 0.034,
+      "silhouette": 0.090919,
+      "davies_bouldin": 3.219618,
+      "token_alignment": {
+        "ari_first_token": 0.007439158040572351,
+        "shared_within": 0.2841965938622682,
+        "shared_between": 0.14078775480565053,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 227413,
+        "pairs_between": 12270087
+      }
     },
     {
       "algorithm": "ward",
+      "dim": 50,
       "k": 256,
-      "seconds": 0.733,
+      "seconds": 1.296,
       "noise_ratio": 0.0,
       "n_clusters": 256,
       "size_min": 4,
@@ -49,12 +91,21 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.0196,
       "silhouette": 0.114165,
-      "davies_bouldin": 2.335826
+      "davies_bouldin": 2.335826,
+      "token_alignment": {
+        "ari_first_token": 0.011927043796008004,
+        "shared_within": 0.4701973261445387,
+        "shared_between": 0.14172035879593978,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 63803,
+        "pairs_between": 12433697
+      }
     },
     {
       "algorithm": "kmeans",
+      "dim": 50,
       "k": 256,
-      "seconds": 2.508,
+      "seconds": 3.451,
       "noise_ratio": 0.0,
       "n_clusters": 256,
       "size_min": 3,
@@ -63,12 +114,44 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.0122,
       "silhouette": 0.118319,
-      "davies_bouldin": 2.455358
+      "davies_bouldin": 2.455358,
+      "token_alignment": {
+        "ari_first_token": 0.0113963537233786,
+        "shared_within": 0.4809575817361894,
+        "shared_between": 0.1418570064848274,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 56768,
+        "pairs_between": 12440732
+      }
+    },
+    {
+      "algorithm": "kmeans",
+      "dim": 768,
+      "k": 256,
+      "seconds": 40.242,
+      "noise_ratio": 0.0,
+      "n_clusters": 256,
+      "size_min": 1,
+      "size_median": 17.0,
+      "size_max": 77,
+      "n_singletons": 1,
+      "largest_cluster_fraction": 0.0154,
+      "silhouette": 0.092656,
+      "davies_bouldin": 2.803362,
+      "token_alignment": {
+        "ari_first_token": 0.012527746957072206,
+        "shared_within": 0.48680983051383897,
+        "shared_between": 0.1416521014557383,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 63191,
+        "pairs_between": 12434309
+      }
     },
     {
       "algorithm": "ward",
+      "dim": 50,
       "k": 1024,
-      "seconds": 1.742,
+      "seconds": 1.384,
       "noise_ratio": 0.0,
       "n_clusters": 1024,
       "size_min": 1,
@@ -77,12 +160,21 @@
       "n_singletons": 14,
       "largest_cluster_fraction": 0.0042,
       "silhouette": 0.169915,
-      "davies_bouldin": 1.606272
+      "davies_bouldin": 1.606272,
+      "token_alignment": {
+        "ari_first_token": 0.01213681718523799,
+        "shared_within": 0.9904073404699013,
+        "shared_between": 0.14242119394247302,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 14386,
+        "pairs_between": 12483114
+      }
     },
     {
       "algorithm": "kmeans",
+      "dim": 50,
       "k": 1024,
-      "seconds": 9.129,
+      "seconds": 10.788,
       "noise_ratio": 0.0,
       "n_clusters": 1024,
       "size_min": 1,
@@ -91,7 +183,38 @@
       "n_singletons": 92,
       "largest_cluster_fraction": 0.0072,
       "silhouette": 0.110846,
-      "davies_bouldin": 1.672071
+      "davies_bouldin": 1.672071,
+      "token_alignment": {
+        "ari_first_token": 0.011419383965354576,
+        "shared_within": 0.8750548279967416,
+        "shared_between": 0.14246181621323842,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 15959,
+        "pairs_between": 12481541
+      }
+    },
+    {
+      "algorithm": "kmeans",
+      "dim": 768,
+      "k": 1024,
+      "seconds": 159.917,
+      "noise_ratio": 0.0,
+      "n_clusters": 1024,
+      "size_min": 1,
+      "size_median": 4.0,
+      "size_max": 29,
+      "n_singletons": 155,
+      "largest_cluster_fraction": 0.0058,
+      "silhouette": 0.113857,
+      "davies_bouldin": 1.762935,
+      "token_alignment": {
+        "ari_first_token": 0.01188767419938187,
+        "shared_within": 0.8866599799398195,
+        "shared_between": 0.14232848385447108,
+        "shared_all": 0.14339731946389278,
+        "pairs_within": 17946,
+        "pairs_between": 12479554
+      }
     }
   ],
   "dbscan": [
@@ -101,7 +224,7 @@
       "eps_rule": "knee",
       "eps": 0.314738,
       "skipped": null,
-      "seconds": 1.132,
+      "seconds": 1.119,
       "noise_ratio": 0.042889,
       "n_clusters": 4,
       "size_min": 2,
@@ -110,7 +233,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.955706,
       "silhouette": -0.137928,
-      "davies_bouldin": 1.762754
+      "davies_bouldin": 1.762754,
+      "token_alignment": {
+        "ari_first_token": 3.751714762531982e-06,
+        "shared_within": 0.14453440391002798,
+        "shared_between": 0.11781543451845299,
+        "shared_all": 0.1444560428777979,
+        "pairs_within": 66868882,
+        "pairs_between": 196689
+      }
     },
     {
       "pca_dim": 50,
@@ -118,7 +249,7 @@
       "eps_rule": "q0.50",
       "eps": 0.206792,
       "skipped": null,
-      "seconds": 1.139,
+      "seconds": 1.279,
       "noise_ratio": 0.346831,
       "n_clusters": 56,
       "size_min": 3,
@@ -127,7 +258,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.460375,
       "silhouette": -0.278828,
-      "davies_bouldin": 1.606623
+      "davies_bouldin": 1.606623,
+      "token_alignment": {
+        "ari_first_token": 0.00038073196444395746,
+        "shared_within": 0.1606562674542094,
+        "shared_between": 0.14128947207601286,
+        "shared_all": 0.15160539020440655,
+        "pairs_within": 16636388,
+        "pairs_between": 14596268
+      }
     },
     {
       "pca_dim": 50,
@@ -135,7 +274,7 @@
       "eps_rule": "q0.75",
       "eps": 0.263171,
       "skipped": null,
-      "seconds": 1.183,
+      "seconds": 0.972,
       "noise_ratio": 0.135443,
       "n_clusters": 18,
       "size_min": 3,
@@ -144,7 +283,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.851913,
       "silhouette": -0.289314,
-      "davies_bouldin": 1.798813
+      "davies_bouldin": 1.798813,
+      "token_alignment": {
+        "ari_first_token": 7.143806565427291e-05,
+        "shared_within": 0.14746422876261958,
+        "shared_between": 0.12296406374953561,
+        "shared_all": 0.14675320158948155,
+        "pairs_within": 53133401,
+        "pairs_between": 1588090
+      }
     },
     {
       "pca_dim": 50,
@@ -152,7 +299,7 @@
       "eps_rule": "q0.90",
       "eps": 0.318425,
       "skipped": null,
-      "seconds": 1.218,
+      "seconds": 2.016,
       "noise_ratio": 0.039336,
       "n_clusters": 4,
       "size_min": 2,
@@ -161,7 +308,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.959177,
       "silhouette": -0.072726,
-      "davies_bouldin": 1.759512
+      "davies_bouldin": 1.759512,
+      "token_alignment": {
+        "ari_first_token": 4.2845214582096296e-06,
+        "shared_within": 0.1444235971765446,
+        "shared_between": 0.11699470858969084,
+        "shared_all": 0.14433874297893123,
+        "pairs_within": 67355482,
+        "pairs_between": 209018
+      }
     },
     {
       "pca_dim": 50,
@@ -169,7 +324,7 @@
       "eps_rule": "knee",
       "eps": 0.359616,
       "skipped": null,
-      "seconds": 1.094,
+      "seconds": 1.008,
       "noise_ratio": 0.017932,
       "n_clusters": 2,
       "size_min": 9,
@@ -178,7 +333,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.981324,
       "silhouette": -0.008525,
-      "davies_bouldin": 1.952162
+      "davies_bouldin": 1.952162,
+      "token_alignment": {
+        "ari_first_token": 4.331697900754431e-06,
+        "shared_within": 0.14384194493678334,
+        "shared_between": 0.11557426900584795,
+        "shared_all": 0.14379915836536264,
+        "pairs_within": 70501911,
+        "pairs_between": 106875
+      }
     },
     {
       "pca_dim": 50,
@@ -186,7 +349,7 @@
       "eps_rule": "q0.50",
       "eps": 0.243106,
       "skipped": null,
-      "seconds": 1.141,
+      "seconds": 0.806,
       "noise_ratio": 0.27163,
       "n_clusters": 11,
       "size_min": 5,
@@ -195,7 +358,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.550533,
       "silhouette": -0.104187,
-      "davies_bouldin": 1.780774
+      "davies_bouldin": 1.780774,
+      "token_alignment": {
+        "ari_first_token": 0.0002405251779130077,
+        "shared_within": 0.15655107580677782,
+        "shared_between": 0.14143290281273543,
+        "shared_all": 0.15056508693824444,
+        "pairs_within": 23460765,
+        "pairs_between": 15378126
+      }
     },
     {
       "pca_dim": 50,
@@ -203,7 +374,7 @@
       "eps_rule": "q0.75",
       "eps": 0.300691,
       "skipped": null,
-      "seconds": 0.947,
+      "seconds": 0.808,
       "noise_ratio": 0.084869,
       "n_clusters": 2,
       "size_min": 14,
@@ -212,7 +383,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.913974,
       "silhouette": -0.005092,
-      "davies_bouldin": 1.683185
+      "davies_bouldin": 1.683185,
+      "token_alignment": {
+        "ari_first_token": 5.35512590981326e-06,
+        "shared_within": 0.14582260707107803,
+        "shared_between": 0.10778868509429088,
+        "shared_all": 0.1457265532932555,
+        "pairs_within": 61156361,
+        "pairs_between": 154840
+      }
     },
     {
       "pca_dim": 50,
@@ -220,7 +399,7 @@
       "eps_rule": "q0.90",
       "eps": 0.355839,
       "skipped": null,
-      "seconds": 1.736,
+      "seconds": 0.89,
       "noise_ratio": 0.020742,
       "n_clusters": 1,
       "size_min": 11850,
@@ -229,7 +408,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.979258,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.14389728984233033,
+        "shared_between": null,
+        "shared_all": 0.14389728984233033,
+        "pairs_within": 70205325,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 50,
@@ -237,7 +424,7 @@
       "eps_rule": "knee",
       "eps": 0.406954,
       "skipped": null,
-      "seconds": 1.256,
+      "seconds": 1.003,
       "noise_ratio": 0.006363,
       "n_clusters": 1,
       "size_min": 12024,
@@ -246,7 +433,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.993637,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.14345004852918578,
+        "shared_between": null,
+        "shared_all": 0.14345004852918578,
+        "pairs_within": 72282276,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 50,
@@ -254,7 +449,7 @@
       "eps_rule": "q0.50",
       "eps": 0.279139,
       "skipped": null,
-      "seconds": 1.203,
+      "seconds": 0.811,
       "noise_ratio": 0.211305,
       "n_clusters": 3,
       "size_min": 21,
@@ -263,7 +458,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.740269,
       "silhouette": -0.033963,
-      "davies_bouldin": 1.861479
+      "davies_bouldin": 1.861479,
+      "token_alignment": {
+        "ari_first_token": -5.7866487638528994e-05,
+        "shared_within": 0.15061196148969178,
+        "shared_between": 0.13951049303274335,
+        "shared_all": 0.14932938209976301,
+        "pairs_within": 40277943,
+        "pairs_between": 5261253
+      }
     },
     {
       "pca_dim": 50,
@@ -271,7 +474,7 @@
       "eps_rule": "q0.75",
       "eps": 0.339667,
       "skipped": null,
-      "seconds": 1.202,
+      "seconds": 0.894,
       "noise_ratio": 0.051649,
       "n_clusters": 2,
       "size_min": 12,
@@ -280,7 +483,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.94736,
       "silhouette": 0.002492,
-      "davies_bouldin": 1.804134
+      "davies_bouldin": 1.804134,
+      "token_alignment": {
+        "ari_first_token": 6.560319243240173e-06,
+        "shared_within": 0.1450151981595831,
+        "shared_between": 0.11448156548034427,
+        "shared_all": 0.14495140374417845,
+        "pairs_within": 65705982,
+        "pairs_between": 137568
+      }
     },
     {
       "pca_dim": 50,
@@ -288,7 +499,7 @@
       "eps_rule": "q0.90",
       "eps": 0.394946,
       "skipped": null,
-      "seconds": 1.06,
+      "seconds": 1.037,
       "noise_ratio": 0.00909,
       "n_clusters": 1,
       "size_min": 11991,
@@ -297,7 +508,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.99091,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.1435628013754269,
+        "shared_between": null,
+        "shared_all": 0.1435628013754269,
+        "pairs_within": 71886045,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 20,
@@ -305,7 +524,7 @@
       "eps_rule": "knee",
       "eps": 0.182098,
       "skipped": null,
-      "seconds": 0.855,
+      "seconds": 1.051,
       "noise_ratio": 0.036195,
       "n_clusters": 2,
       "size_min": 3,
@@ -314,7 +533,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.963557,
       "silhouette": -0.015446,
-      "davies_bouldin": 1.345196
+      "davies_bouldin": 1.345196,
+      "token_alignment": {
+        "ari_first_token": 2.175811754742341e-06,
+        "shared_within": 0.14427783345350295,
+        "shared_between": 0.12358490566037736,
+        "shared_all": 0.1442671898563078,
+        "pairs_within": 67971973,
+        "pairs_between": 34980
+      }
     },
     {
       "pca_dim": 20,
@@ -322,7 +549,7 @@
       "eps_rule": "q0.50",
       "eps": 0.100716,
       "skipped": null,
-      "seconds": 0.757,
+      "seconds": 1.005,
       "noise_ratio": 0.347244,
       "n_clusters": 56,
       "size_min": 3,
@@ -331,7 +558,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.378316,
       "silhouette": -0.294158,
-      "davies_bouldin": 1.454429
+      "davies_bouldin": 1.454429,
+      "token_alignment": {
+        "ari_first_token": 0.001095503226157828,
+        "shared_within": 0.16946629624214066,
+        "shared_between": 0.14092098575696177,
+        "shared_all": 0.1518733070602582,
+        "pairs_within": 11968250,
+        "pairs_between": 19224901
+      }
     },
     {
       "pca_dim": 20,
@@ -339,7 +574,7 @@
       "eps_rule": "q0.75",
       "eps": 0.138021,
       "skipped": null,
-      "seconds": 1.02,
+      "seconds": 0.745,
       "noise_ratio": 0.131229,
       "n_clusters": 15,
       "size_min": 2,
@@ -348,7 +583,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.812247,
       "silhouette": -0.347531,
-      "davies_bouldin": 1.657633
+      "davies_bouldin": 1.657633,
+      "token_alignment": {
+        "ari_first_token": -2.324178717854218e-06,
+        "shared_within": 0.14765666246983886,
+        "shared_between": 0.13642620628275906,
+        "shared_all": 0.14627689339038236,
+        "pairs_within": 48467559,
+        "pairs_between": 6788769
+      }
     },
     {
       "pca_dim": 20,
@@ -356,7 +599,7 @@
       "eps_rule": "q0.90",
       "eps": 0.178291,
       "skipped": null,
-      "seconds": 1.113,
+      "seconds": 1.059,
       "noise_ratio": 0.041319,
       "n_clusters": 3,
       "size_min": 9,
@@ -365,7 +608,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.956285,
       "silhouette": -0.14897,
-      "davies_bouldin": 1.867234
+      "davies_bouldin": 1.867234,
+      "token_alignment": {
+        "ari_first_token": 1.6319153809820746e-05,
+        "shared_within": 0.14452270911535936,
+        "shared_between": 0.11643754020633294,
+        "shared_all": 0.14438255917296072,
+        "pairs_within": 66950032,
+        "pairs_between": 335768
+      }
     },
     {
       "pca_dim": 20,
@@ -373,7 +624,7 @@
       "eps_rule": "knee",
       "eps": 0.212068,
       "skipped": null,
-      "seconds": 1.081,
+      "seconds": 0.782,
       "noise_ratio": 0.018594,
       "n_clusters": 1,
       "size_min": 11876,
@@ -382,7 +633,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.981406,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.14377533459786213,
+        "shared_between": null,
+        "shared_all": 0.14377533459786213,
+        "pairs_within": 70513750,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 20,
@@ -390,7 +649,7 @@
       "eps_rule": "q0.50",
       "eps": 0.122476,
       "skipped": null,
-      "seconds": 1.046,
+      "seconds": 0.918,
       "noise_ratio": 0.28791,
       "n_clusters": 6,
       "size_min": 10,
@@ -399,7 +658,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.540616,
       "silhouette": -0.024206,
-      "davies_bouldin": 1.522584
+      "davies_bouldin": 1.522584,
+      "token_alignment": {
+        "ari_first_token": 0.00023347806769454687,
+        "shared_within": 0.15639942762497214,
+        "shared_between": 0.14157277613544003,
+        "shared_all": 0.1506184897832651,
+        "pairs_within": 22648088,
+        "pairs_between": 14473948
+      }
     },
     {
       "pca_dim": 20,
@@ -407,7 +674,7 @@
       "eps_rule": "q0.75",
       "eps": 0.1645,
       "skipped": null,
-      "seconds": 1.119,
+      "seconds": 1.185,
       "noise_ratio": 0.08834,
       "n_clusters": 5,
       "size_min": 6,
@@ -416,7 +683,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.908355,
       "silhouette": -0.227841,
-      "davies_bouldin": 1.808929
+      "davies_bouldin": 1.808929,
+      "token_alignment": {
+        "ari_first_token": 1.1552636289516519e-05,
+        "shared_within": 0.14575525669516906,
+        "shared_between": 0.13272340319213935,
+        "shared_all": 0.14566096245737423,
+        "pairs_within": 60406727,
+        "pairs_between": 440269
+      }
     },
     {
       "pca_dim": 20,
@@ -424,7 +699,7 @@
       "eps_rule": "q0.90",
       "eps": 0.208514,
       "skipped": null,
-      "seconds": 1.086,
+      "seconds": 0.866,
       "noise_ratio": 0.021155,
       "n_clusters": 1,
       "size_min": 11845,
@@ -433,7 +708,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.978845,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.14385731264565138,
+        "shared_between": null,
+        "shared_all": 0.14385731264565138,
+        "pairs_within": 70146090,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 20,
@@ -441,7 +724,7 @@
       "eps_rule": "knee",
       "eps": 0.242698,
       "skipped": null,
-      "seconds": 1.147,
+      "seconds": 0.842,
       "noise_ratio": 0.011982,
       "n_clusters": 1,
       "size_min": 11956,
@@ -450,7 +733,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.988018,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.14363585202063217,
+        "shared_between": null,
+        "shared_all": 0.14363585202063217,
+        "pairs_within": 71466990,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 20,
@@ -458,7 +749,7 @@
       "eps_rule": "q0.50",
       "eps": 0.146384,
       "skipped": null,
-      "seconds": 1.202,
+      "seconds": 1.113,
       "noise_ratio": 0.227584,
       "n_clusters": 6,
       "size_min": 16,
@@ -467,7 +758,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.573258,
       "silhouette": 0.031197,
-      "davies_bouldin": 1.535875
+      "davies_bouldin": 1.535875,
+      "token_alignment": {
+        "ari_first_token": 0.00036065344251121377,
+        "shared_within": 0.15545999142132533,
+        "shared_between": 0.14045793150801905,
+        "shared_all": 0.14919322721727982,
+        "pairs_within": 25432833,
+        "pairs_between": 18245698
+      }
     },
     {
       "pca_dim": 20,
@@ -475,7 +774,7 @@
       "eps_rule": "q0.75",
       "eps": 0.193608,
       "skipped": null,
-      "seconds": 0.985,
+      "seconds": 0.914,
       "noise_ratio": 0.057103,
       "n_clusters": 1,
       "size_min": 11410,
@@ -484,7 +783,15 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.942897,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.14500405564160526,
+        "shared_between": null,
+        "shared_all": 0.14500405564160526,
+        "pairs_within": 65088345,
+        "pairs_between": 0
+      }
     },
     {
       "pca_dim": 20,
@@ -492,7 +799,7 @@
       "eps_rule": "q0.90",
       "eps": 0.240596,
       "skipped": null,
-      "seconds": 1.082,
+      "seconds": 1.022,
       "noise_ratio": 0.01347,
       "n_clusters": 1,
       "size_min": 11938,
@@ -501,9 +808,19 @@
       "n_singletons": 0,
       "largest_cluster_fraction": 0.98653,
       "silhouette": null,
-      "davies_bouldin": null
+      "davies_bouldin": null,
+      "token_alignment": {
+        "ari_first_token": 0.0,
+        "shared_within": 0.1436944472244852,
+        "shared_between": null,
+        "shared_all": 0.1436944472244852,
+        "pairs_within": 71251953,
+        "pairs_between": 0
+      }
     }
   ],
-  "embedding_file": "item_embeddings.npy",
+  "semantic_ids_file": "semantic_ids.npy",
+  "semantic_ids_sha256": "e7b2c233ff44b652e735bde04e5f844ab301bb2a6e8fa2f873ef1f11acfc503b",
+  "embedding_file": "data/processed/item_embeddings.npy",
   "embedding_sha256": "a2b542bdf8f34b1f6c81695b5cff7f3c3b98d75d06bab51721bd10b54628a836"
 }
