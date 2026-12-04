@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 from scipy import sparse
 
-from src.arrec_vs_itemknn import (check_against_recbole, itemknn_weights, itemknn_weights_multi, paired_summary, select_itemknn,
-                                  top_overlap, train_user_item)
+from src import arrec_vs_itemknn
+from src.arrec_vs_itemknn import (check_against_recbole, itemknn_weights, itemknn_weights_multi, ndcg_by_target_frequency,
+                                  paired_summary, select_itemknn, top_overlap, train_user_item)
 
 
 def dense_reference(matrix, k, shrink):
@@ -78,3 +79,18 @@ def test_top_overlap_and_recbole_check():
     assert check_against_recbole(dict(ref), ref, "validation")["max_abs_error"] == 0
     with pytest.raises(ValueError):
         check_against_recbole({**ref, "ndcg@10": 0.08}, ref, "validation")
+
+
+def test_ndcg_by_target_frequency_includes_group_above_20():
+    groups = ndcg_by_target_frequency({"m": [0.1, 0.3, 0.5, 0.7]}, [0, 5, 20, 21])
+    assert [(g["min"], g["max"], g["users"]) for g in groups] == [(0, 5, 2), (6, 10, 0), (11, 15, 0), (16, 20, 1), (21, None, 1)]
+    assert groups[0]["ndcg@10"]["m"] == pytest.approx(0.2) and groups[1]["ndcg@10"]["m"] is None
+    assert groups[4]["ndcg@10"]["m"] == pytest.approx(0.7)
+
+
+def test_main_creates_missing_directories_for_both_reports(tmp_path, monkeypatch):
+    monkeypatch.setattr(arrec_vs_itemknn, "run", lambda *args: {})
+    monkeypatch.setattr(arrec_vs_itemknn, "format_markdown", lambda payload: "ok")
+    output, markdown = tmp_path / "a" / "r.json", tmp_path / "b" / "r.md"
+    assert arrec_vs_itemknn.main(["--output", str(output), "--markdown", str(markdown)]) == 0
+    assert output.exists() and markdown.read_text(encoding="utf-8") == "ok"

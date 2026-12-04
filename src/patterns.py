@@ -931,13 +931,14 @@ def prefixspan_main(argv=None):
         id2item = json.loads(args.id_mapping.read_text(encoding="utf-8"))["id2item"]
         asin = np.array([item or "" for item in id2item], dtype=object)
         ties = tie_statistics(sequences, timestamps, asin)
+        payload = {"n_sequences": len(sequences), "n_items": n_items, "timestamp_ties": ties, "levels": levels}
+        for path in (args.output, args.markdown):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.markdown.write_text(format_sequence_markdown(levels, len(sequences), ties), encoding="utf-8")
     except (OSError, ValueError, KeyError, csv.Error, ImportError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    payload = {"n_sequences": len(sequences), "n_items": n_items, "timestamp_ties": ties, "levels": levels}
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    args.markdown.write_text(format_sequence_markdown(levels, len(sequences), ties), encoding="utf-8")
     for level in levels:
         print(json.dumps({k: v for k, v in level.items() if k != "top_sequential_pairs"}, ensure_ascii=False))
     return 0

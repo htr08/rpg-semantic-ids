@@ -131,6 +131,11 @@ def test_predictive_comparison_orders_forward_between_unordered_and_reverse():
     # ngược: user 2 có luật 2 ⇒ 1 (hạng 1); user 1 theo Popularity (nhãn 2 ở hạng 4).
     assert models["reverse"]["ndcg@10"] == pytest.approx((1 / np.log2(5) + 1.0) / 2)
     assert result["3"]["paired_ndcg@10"]["forward − reverse"]["n_users"] == 2
+    with pytest.warns(UserWarning):
+        grouped = predictive_comparison(table, counts, 100, 4, pop_order, split, {"cả hai": np.array([True, True])})
+    sub = grouped["3"]["paired_ndcg@10"]["forward − unordered, cả hai"]
+    assert sub["n_users"] == 2
+    assert sub["mean_diff"] == pytest.approx(grouped["3"]["paired_ndcg@10"]["forward − unordered"]["mean_diff"])
     # Ngưỡng 12 loại cả cặp nên mọi biến thể trùng nhau (chỉ Popularity).
     assert len({round(m["ndcg@10"], 12) for m in result["12"]["models"].values()}) == 1
 
