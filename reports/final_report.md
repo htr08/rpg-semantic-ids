@@ -322,6 +322,8 @@ Giá trị là trung bình 3 seed. Số user đúng tăng từ khoảng 1.627 (O
 
 ## 6. RQ3 – Đồ thị kNN và hiện tượng hub
 
+Số liệu mục 6 và 7 lấy từ các PR chưa merge: #18 (commit `e94da57`), #22 (`52a0d56`), #24 (`9e90d07`); có thể còn đổi khi các PR này được review.
+
 ### 6.1. Hubness và gợi ý quá mức
 
 Mục này phân tích đồ thị kNN bằng phân bố bậc vào, độ lệch (skewness) và tương quan Spearman (bài giảng "Khai phá đồ thị"). Đồ thị giải mã được dựng từ ba checkpoint OPQ (seed 42–44), giữ 200 ứng viên mỗi item theo cấu hình Beauty của RPG; N₁₀ là đồ thị 10 láng giềng đầu. Nguồn: `graph_hubness.md` (PR #18, chưa merge).
@@ -331,13 +333,15 @@ Mục này phân tích đồ thị kNN bằng phân bố bậc vào, độ lệc
 | Phạm vi | Đồ thị | Độ lệch chuẩn bậc vào | Skewness | Bậc vào tối đa |
 |---|---|---:|---:|---:|
 | k = 200 | Trọng số đã train | 28,14–28,69 | 0,365–0,380 | 325–363 |
-| k = 200 | Ngẫu nhiên cùng bậc ra | 13,80–14,01 | 0,039–0,072 | 248–251 |
+| k = 200 | Trọng số token ngẫu nhiên | 32,64–33,00 | 0,316–0,339 | 342–364 |
+| k = 200 | Ngẫu nhiên cùng bậc ra | 13,81–14,01 | 0,040–0,072 | 248–251 |
 | N₁₀ | Trọng số đã train | 4,35–4,40 | 1,070–1,156 | 42–44 |
+| N₁₀ | Trọng số token ngẫu nhiên | 4,20–4,24 | 1,019–1,032 | 42–44 |
 | N₁₀ | Ngẫu nhiên cùng bậc ra | 3,13–3,18 | 0,282–0,343 | 24–25 |
 
-Bậc vào gần như không tương quan với độ phổ biến train ở k = 200 (ρ = 0,001–0,018) và tương quan yếu ở N₁₀ (ρ = 0,090–0,093). Thay trọng số token bằng mẫu ngẫu nhiên vẫn giữ phần lớn độ lệch phải, cho thấy cấu trúc token góp phần tạo hub. Với seed 42, bậc vào tương quan với số lần xuất hiện trong top-10 của RPG (ρ = 0,188; SASRec-BCE: 0,017); 20 hub lớn nhất (0,165% catalog) chiếm 0,431% vị trí top-10, riêng hai item chiếm 49,9% số lượt đó và chỉ 9/20 hub vượt mức phân bổ đều (`rq4_analysis.md`, PR #22, chưa merge). Kết quả này là quan sát trên một seed.
+Bậc vào gần như không tương quan với độ phổ biến train ở k = 200 (ρ = 0,001–0,018) và tương quan yếu ở N₁₀ (ρ = 0,090–0,093). Thay trọng số token bằng mẫu ngẫu nhiên vẫn giữ phần lớn độ lệch phải, và hạng bậc vào của hai đồ thị dùng cùng token OPQ tương quan ρ = 0,577–0,596 ở k = 200, cho thấy cấu trúc token góp phần tạo hub. Với seed 42, bậc vào tương quan với số lần xuất hiện trong top-10 của RPG (ρ = 0,188; SASRec-BCE: 0,017); 20 hub lớn nhất (0,165% catalog) chiếm 0,431% vị trí top-10, riêng hai item chiếm 49,9% số lượt đó và chỉ 9/20 hub vượt mức phân bổ đều (`rq4_analysis.md`, PR #22, chưa merge). Kết quả này là quan sát trên một seed.
 
-**Kết luận mục 6.1.** Đồ thị giải mã có hubness rõ hơn đồ thị ngẫu nhiên cùng bậc ra; hub không trùng với nhóm sản phẩm phổ biến ở k = 200, và mức được gợi ý nhiều hơn tập trung ở một số ít hub.
+**Kết luận mục 6.1.** Ở phạm vi giải mã k = 200, hubness yếu (skewness 0,365–0,380, so với 0,040–0,072 của đồ thị ngẫu nhiên cùng bậc ra); ở N₁₀ hubness ở mức vừa (1,070–1,156). Ở k = 200 hub không gắn với độ phổ biến, và mức được gợi ý nhiều hơn tập trung ở một số ít hub.
 
 ### 6.2. Cộng đồng Louvain
 
