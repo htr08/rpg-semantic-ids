@@ -176,6 +176,10 @@ def format_markdown(result):
                 lines.append(f"| {pair} | {_fmt_rate(groups['gained'])} | {_fmt_rate(groups['lost'])} "
                              f"| {_fmt_rate(groups['both'])} | {_p_text(groups['gained_vs_lost_p'])} |")
         lines.append("")
+    if result.get("rankings"):
+        lines += ["## Ranking đầu vào", "", "| Ranking | File | SHA-256 |", "|---|---|---|"]
+        lines += [f"| {run} | `{info['file']}` | `{info['sha256']}` |" for run, info in result["rankings"].items()]
+        lines.append("")
     return "\n".join(lines) + "\n"
 
 
@@ -202,6 +206,7 @@ def _parse_pairs(specs, names):
 def main(argv=None):
     from src.ar_rec import build_recommender, check_split_file
     from src.evaluate import load_rankings, load_split
+    from src.semantic_alignment import file_sha256
 
     parser = argparse.ArgumentParser(description="Tỉ lệ phủ của luật kết hợp trên các gợi ý đúng của RPG (T7 28/11).")
     parser.add_argument("--rankings", nargs="+", required=True, metavar="TÊN=FILE",
@@ -250,7 +255,7 @@ def main(argv=None):
             if bad:
                 raise ValueError(f"ranking {run} có item_id {max(bad)} ngoài 1..{n_items}")
         result = {"split": args.split, "k": args.k,
-                  "rankings": {name: str(path) for name, path in named.items()},
+                  "rankings": {name: {"file": path.name, "sha256": file_sha256(path)} for name, path in named.items()},
                   "rule_sets": run_rule_coverage(recommenders, split, rankings, pairs, args.k)}
         for path in (args.output, args.markdown):
             path.parent.mkdir(parents=True, exist_ok=True)

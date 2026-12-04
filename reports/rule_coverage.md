@@ -52,3 +52,14 @@ Cặp (trước → sau), tỉ lệ phủ theo nhóm user:
 | hyb_s42->hyb_s43 | 5.9% (22/371; 3.9%–8.8%) | 9.1% (37/408; 6.7%–12.3%) | 22.6% (312/1379; 20.5%–24.9%) | 0.098 |
 | hyb_s43->hyb_s44 | 7.8% (33/421; 5.6%–10.8%) | 6.9% (26/377; 4.7%–9.9%) | 22.4% (308/1373; 20.3%–24.7%) | 0.612 |
 
+## Ranking đầu vào
+
+| Ranking | File | SHA-256 |
+|---|---|---|
+| main_s42 | `main_s42.jsonl` | `af4404cfc070b46089d8fc1cb3e8b4a5c4097cd00544eec17ca4a2f68cf228c3` |
+| main_s43 | `main_s43.jsonl` | `792b47ff9def11d38418e2f29fc49e428708c3c99831de6bf5267c56e9451eea` |
+| main_s44 | `main_s44.jsonl` | `744ac0fd6a332998ea46902937ebb6a42a87e07991f0891b949f6e261005f0ba` |
+| hyb_s42 | `hyb_s42.jsonl` | `8c36b2bf7add08125729abe8b892312ad4b9ed65dc537812e876ea6caf7c08ff` |
+| hyb_s43 | `hyb_s43.jsonl` | `79f77a21680d2a303d9d86e2b02f001f3e8284d14c7c1751555382c2133e47b5` |
+| hyb_s44 | `hyb_s44.jsonl` | `a7dd40cc5c2cdbc197381fa2361cb92874884de09285b1b5471030cd419dea0d` |
+
