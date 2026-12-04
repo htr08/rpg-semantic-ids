@@ -13,6 +13,13 @@
       "n_items_in_pairs": 84,
       "count_min": 12,
       "lift_min": 425.4554102259215,
+      "behavior_components": {
+        "n_components": 11,
+        "same_non_rule_mean": 4.7981981981981985,
+        "different_mean": 0.4584401318198462,
+        "same_pair_share": 0.21658060814687322,
+        "same_code_share": 0.7496
+      },
       "variants": {
         "opq": {
           "n_pairs": 200,
@@ -320,6 +327,13 @@
       "count_min": 23,
       "lift_min": 130.25044802867384,
       "n_pairs_shared_with_previous": 14,
+      "behavior_components": {
+        "n_components": 17,
+        "same_non_rule_mean": 2.606315789473684,
+        "different_mean": 0.18921512185760891,
+        "same_pair_share": 0.11467889908256881,
+        "same_code_share": 0.6569241475295755
+      },
       "variants": {
         "opq": {
           "n_pairs": 200,
@@ -627,6 +641,13 @@
       "count_min": 45,
       "lift_min": 13.599021746315024,
       "n_pairs_shared_with_previous": 17,
+      "behavior_components": {
+        "n_components": 12,
+        "same_non_rule_mean": 1.6540084388185654,
+        "different_mean": 0.13676633444075303,
+        "same_pair_share": 0.15804195804195803,
+        "same_code_share": 0.7410901467505241
+      },
       "variants": {
         "opq": {
           "n_pairs": 102,

@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from src.hybrid_alignment import build_variants, format_markdown, variant_alignment
+from src.hybrid_alignment import build_variants, component_split, format_markdown, variant_alignment
 from src.rule_coverage import (
     compare_pair,
     coverage_summary,
@@ -80,6 +80,20 @@ class VariantAlignmentTests(unittest.TestCase):
         result = {"n_items": 50, "n_transactions": 10, "n_null_pairs": 500, "levels": [level],
                   "inputs": {"hyb": {"file": "h.npy", "sha256": "x"}}}
         self.assertIn("| hyb |", format_markdown(result))
+
+
+class ComponentSplitTests(unittest.TestCase):
+    def test_by_hand(self):
+        # cụm {1,2,3} (cặp luật 1-2, 2-3) và cụm {4,5}; cặp cùng cụm không phải cặp luật chỉ có (1,3)
+        ids = np.array([[7, 7], [7, 7], [7, 0], [7, 9], [8, 9]])
+        out = component_split(ids, np.array([[1, 2], [2, 3], [4, 5]]))
+        self.assertEqual(out["n_components"], 2)
+        self.assertEqual(out["same_non_rule_mean"], 1.0)
+        # khác cụm: (1,4)=1 (1,5)=0 (2,4)=1 (2,5)=0 (3,4)=1 (3,5)=0
+        self.assertEqual(out["different_mean"], 0.5)
+        self.assertEqual(out["same_pair_share"], 0.4)
+        # mã chung cùng cụm: (1,2)=2 (1,3)=1 (2,3)=1 (4,5)=1 = 5 trên tổng 8
+        self.assertEqual(out["same_code_share"], 5 / 8)
 
 
 class CoverageTests(unittest.TestCase):

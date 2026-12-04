@@ -21,6 +21,7 @@ nằm ở kết quả RPG trên test (``reports/behavior/``) và ở ``src/rule_
 import argparse
 import json
 import sys
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +79,41 @@ def variant_alignment(ids, pairs, n_null, n_perm, seed):
     return summary
 
 
+def component_split(ids, pairs):
+    """Tách các cặp item (trong tập item của luật) theo cụm mua kèm = thành phần liên thông của đồ thị cặp luật.
+
+    "Cùng cụm" không tính chính các cặp luật, để số token chung trong cụm không chỉ lặp lại độ khớp của cặp luật.
+    """
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in pairs:
+        parent[find(int(a))] = find(int(b))
+    every = np.array(list(combinations(sorted(parent), 2)), dtype=np.int64)
+    rule = {frozenset((int(a), int(b))) for a, b in pairs}
+    is_rule = np.array([frozenset((int(a), int(b))) in rule for a, b in every], dtype=bool)
+    same = np.array([find(int(a)) == find(int(b)) for a, b in every], dtype=bool)
+    counts = shared_token_counts(ids, every)
+
+    def mean(mask):
+        return float(counts[mask].mean()) if mask.any() else None
+
+    total = int(counts.sum())
+    return {
+        "n_components": len({find(x) for x in list(parent)}),
+        "same_non_rule_mean": mean(same & ~is_rule),
+        "different_mean": mean(~same),
+        "same_pair_share": float(same.mean()),
+        "same_code_share": float(counts[same].sum() / total) if total else None,
+    }
+
+
 def run_hybrid_alignment(variants, matrix, supports, min_confidence, top_n, n_null, n_perm, seed):
     """Một mức min_support → cùng bộ cặp luật cho mọi biến thể."""
     levels, previous = [], None
@@ -94,6 +130,8 @@ def run_hybrid_alignment(variants, matrix, supports, min_confidence, top_n, n_nu
             if previous is not None:
                 level["n_pairs_shared_with_previous"] = len(current & previous)
             previous = current
+            if "hyb_behavior" in variants:
+                level["behavior_components"] = component_split(variants["hyb_behavior"], pairs)
             level["variants"] = {name: variant_alignment(ids, pairs, n_null, n_perm, seed)
                                  for name, ids in variants.items()}
         levels.append(level)
@@ -126,8 +164,8 @@ def format_markdown(result):
         "cao hơn hẳn OPQ và PQ: các item xuất hiện trong luật mạnh có mã hành vi giống nhau ngay cả khi ghép sai cặp "
         "(các cặp ngẫu nhiên trong tập item của luật mức 0,0005 chia sẻ trung bình 1,44 trên 8 mã hành vi, còn cặp ngẫu nhiên "
         "giữa 84 item phổ biến nhất chỉ 0,11 và toàn catalog 0,04, nên độ phổ biến không giải thích được; "
-        "nguyên nhân là các item trong luật thuộc cùng vài cụm mua kèm). Vì vậy mức tăng so với hoán vị nhỏ hơn mức tăng so với "
-        "cặp ngẫu nhiên toàn catalog.",
+        "phần lớn mã chung đến từ các cặp cùng cụm mua kèm, xem dòng theo cụm ở từng mức). Vì vậy mức tăng so với hoán vị "
+        "nhỏ hơn mức tăng so với cặp ngẫu nhiên toàn catalog.",
         "",
     ]
     for level in result["levels"]:
@@ -157,6 +195,12 @@ def format_markdown(result):
                 f"{_pct(perm['permuted_rate_at_threshold'])} "
                 f"| {_p(perm['p_value_mean'])} | {_p(perm['p_value_rate'])} |"
             )
+        split = level.get("behavior_components")
+        if split and split["same_non_rule_mean"] is not None and split["different_mean"] is not None:
+            lines += ["", f"Khối hành vi theo cụm mua kèm ({split['n_components']} thành phần liên thông của đồ thị cặp luật): "
+                      f"cặp item cùng cụm, không tính cặp luật, chung trung bình {split['same_non_rule_mean']:.2f} mã; cặp khác "
+                      f"cụm {split['different_mean']:.2f}. Cặp cùng cụm (gồm cặp luật) chiếm {_pct(split['same_pair_share'])} "
+                      f"số cặp nhưng {_pct(split['same_code_share'])} số mã chung."]
         lines += ["", "Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ biến thể khác:", "",
                   "| So với | Δ tỉ lệ ≥ t | Δ trung bình token chung |", "|---|---:|---:|"]
         hyb = level["variants"]["hyb"]
