@@ -1,0 +1,15 @@
+# Gói CI cài để chạy pytest. Phiên bản phải trùng requirements.txt (tests/test_repo_hygiene.py kiểm tra).
+# Không cài torch, recbole, transformers, sentence-transformers: các test cần chúng tự bỏ qua bằng pytest.importorskip.
+# Khi test mới import thêm thư viện nhẹ, thêm đúng dòng đã pin trong requirements.txt vào đây.
+numpy==1.26.4
+scipy==1.13.1
+pandas==2.2.3
+pyyaml==6.0.2
+scikit-learn==1.5.2
+mlxtend==0.23.1        # test FP-Growth (tests/test_patterns.py)
+prefixspan==0.5.2      # test PrefixSpan (tests/test_patterns.py)
+gensim==4.3.3          # test item2vec (tests/test_cooccurrence.py)
+networkx==3.3          # test đồ thị (tests/test_graph.py)
+matplotlib==3.9.2      # test vẽ hình (tests/test_clustering_compare.py, tests/test_rq1_analysis.py)
+faiss-cpu==1.8.0.post1 # test OPQ, PQ, kNN graph
+pytest==8.3.3
