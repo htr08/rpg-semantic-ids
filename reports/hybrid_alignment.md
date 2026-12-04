@@ -2,7 +2,7 @@
 
 12101 item, luật sinh từ 22363 giao dịch train (một item ⇒ một item, mỗi cặp tính một lần, xếp theo lift giảm dần). Mọi biến thể dùng cùng bộ cặp luật. Ngưỡng t của từng biến thể là số token chung nhỏ nhất để không quá 5% trong 100000 cặp ngẫu nhiên của chính biến thể đó đạt; vì vậy t và số vị trí khác nhau giữa các biến thể, nên so sánh chính là cột tỉ lệ ≥ t của luật so với cặp ngẫu nhiên của cùng biến thể. p-value lấy từ kiểm định hoán vị hàng ID giữa các item có mặt trong cặp (giữ nguyên bậc từng item). Sinh bởi `python -m src.hybrid_alignment`.
 
-Khối hành vi của `hyb` sinh từ SVD của ma trận đồng xuất hiện trên phần train, cùng nguồn sinh luật, nên độ khớp trên khối đó tăng một phần do cách tạo; bảng này không dùng để kết luận ID lai gợi ý tốt hơn. `hybshuf` là hàng đối chứng: cùng khối đã xáo giữa các item. Với `hyb`, tỉ lệ khi hoán vị hàng ID giữa các item trong cặp vẫn cao hơn hẳn OPQ và PQ: các item xuất hiện trong luật mạnh có mã hành vi giống nhau ngay cả khi ghép sai cặp (các cặp ngẫu nhiên trong tập item của luật mức 0,0005 chia sẻ trung bình 1,44 trên 8 mã hành vi, còn cặp ngẫu nhiên giữa 84 item phổ biến nhất chỉ 0,11 và toàn catalog 0,04, nên độ phổ biến không giải thích được; nguyên nhân là các item trong luật thuộc cùng vài cụm mua kèm). Vì vậy mức tăng so với hoán vị nhỏ hơn mức tăng so với cặp ngẫu nhiên toàn catalog.
+Khối hành vi của `hyb` sinh từ SVD của ma trận đồng xuất hiện trên phần train, cùng nguồn sinh luật, nên độ khớp trên khối đó tăng một phần do cách tạo; bảng này không dùng để kết luận ID lai gợi ý tốt hơn. `hybshuf` là hàng đối chứng: cùng khối đã xáo giữa các item. Với `hyb`, tỉ lệ khi hoán vị hàng ID giữa các item trong cặp vẫn cao hơn hẳn OPQ và PQ: các item xuất hiện trong luật mạnh có mã hành vi giống nhau ngay cả khi ghép sai cặp (các cặp ngẫu nhiên trong tập item của luật mức 0,0005 chia sẻ trung bình 1,44 trên 8 mã hành vi, còn cặp ngẫu nhiên giữa 84 item phổ biến nhất chỉ 0,11 và toàn catalog 0,04, nên độ phổ biến không giải thích được; phần lớn mã chung đến từ các cặp cùng cụm mua kèm, xem dòng theo cụm ở từng mức). Vì vậy mức tăng so với hoán vị nhỏ hơn mức tăng so với cặp ngẫu nhiên toàn catalog.
 
 ## min_support = 0.0005
 
@@ -17,6 +17,8 @@ Khối hành vi của `hyb` sinh từ SVD của ma trận đồng xuất hiện 
 | hyb_behavior | 8 | 1 | 5.425 / 0.040 / 1.441 | 89.0% / 3.6% | 89.0% / 3.6% / 30.9% | <0.001 | <0.001 |
 | hybshuf | 32 | 2 | 0.550 / 0.148 / 0.260 | 31.0% / 13.5% | 10.0% / 1.1% / 3.6% | <0.001 | <0.001 |
 | hybshuf_behavior | 8 | 1 | 0.030 / 0.039 / 0.039 | 3.0% / 3.6% | 3.0% / 3.6% / 3.7% | 0.789 | 0.757 |
+
+Khối hành vi theo cụm mua kèm (11 thành phần liên thông của đồ thị cặp luật): cặp item cùng cụm, không tính cặp luật, chung trung bình 4.80 mã; cặp khác cụm 0.46. Cặp cùng cụm (gồm cặp luật) chiếm 21.7% số cặp nhưng 75.0% số mã chung.
 
 Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ biến thể khác:
 
@@ -40,6 +42,8 @@ Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ b
 | hybshuf | 32 | 2 | 0.610 / 0.148 / 0.214 | 37.0% / 13.5% | 12.5% / 1.1% / 2.6% | <0.001 | <0.001 |
 | hybshuf_behavior | 8 | 1 | 0.030 / 0.039 / 0.038 | 3.0% / 3.6% | 3.0% / 3.6% / 3.5% | 0.757 | 0.712 |
 
+Khối hành vi theo cụm mua kèm (17 thành phần liên thông của đồ thị cặp luật): cặp item cùng cụm, không tính cặp luật, chung trung bình 2.61 mã; cặp khác cụm 0.19. Cặp cùng cụm (gồm cặp luật) chiếm 11.5% số cặp nhưng 65.7% số mã chung.
+
 Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ biến thể khác:
 
 | So với | Δ tỉ lệ ≥ t | Δ trung bình token chung |
@@ -61,6 +65,8 @@ Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ b
 | hyb_behavior | 8 | 1 | 3.088 / 0.040 / 0.444 | 73.5% / 3.6% | 73.5% / 3.6% / 19.0% | <0.001 | <0.001 |
 | hybshuf | 32 | 2 | 0.716 / 0.148 / 0.226 | 42.2% / 13.5% | 14.7% / 1.1% / 2.6% | <0.001 | <0.001 |
 | hybshuf_behavior | 8 | 1 | 0.049 / 0.039 / 0.046 | 4.9% / 3.6% | 4.9% / 3.6% / 3.9% | 0.445 | 0.375 |
+
+Khối hành vi theo cụm mua kèm (12 thành phần liên thông của đồ thị cặp luật): cặp item cùng cụm, không tính cặp luật, chung trung bình 1.65 mã; cặp khác cụm 0.14. Cặp cùng cụm (gồm cặp luật) chiếm 15.8% số cặp nhưng 74.1% số mã chung.
 
 Chênh lệch tỉ lệ ≥ t của luật (điểm phần trăm), `hyb` trừ biến thể khác:
 
