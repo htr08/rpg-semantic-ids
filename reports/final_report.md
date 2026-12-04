@@ -41,7 +41,7 @@ Tỉ lệ này ở cặp ngẫu nhiên là 1,0–1,1% với ID 32 vị trí và 
 
 Tỉ lệ của `hyb` không tăng theo min_support như OPQ, PQ và `hybshuf` vì mỗi ngưỡng cho một tập cặp khác: tập 200 cặp ở 0,001 chỉ trùng 14 cặp với tập ở 0,0005. Ở 0,0005, 200 cặp được lấy từ 7.015 cặp nên có lift rất cao (nhỏ nhất 425, so với 130 ở 0,001), tập trung trên 84 item (so với 109), và các cặp này chung trung bình 5,4 trên 8 mã hành vi (so với 3,3). Mức 0,002 chỉ có 102 cặp. Vì vậy ba cột là ba phép đo trên ba tập cặp, không phải một đường theo ngưỡng.
 
-**Tỉ lệ phủ của luật trên gợi ý đúng của RPG (T7 28/11).** Một user được phủ khi có luật X ⇒ Y từ train với X nằm trong lịch sử và nhãn test thuộc Y. Top-10 test của `main_s42–44` (OPQ) và `hyb_s42–44` xuất từ checkpoint; NDCG@10 của 6 ranking khớp số đã ghi, lệch không quá 2 × 10⁻⁹. Nguồn: `reports/rule_coverage.md`.
+**Tỉ lệ phủ của luật trên gợi ý đúng của RPG (T7 28/11).** Một user được phủ khi có luật X ⇒ Y từ train với X nằm trong lịch sử và nhãn test thuộc Y. Top-10 test của `main_s42–44` (OPQ) và `hyb_s42–44` xuất từ checkpoint; NDCG@10 của 6 ranking khớp số đã ghi, lệch không quá 2,5 × 10⁻⁹. Nguồn: `reports/rule_coverage.md`.
 
 | Luật | Mốc: phủ trên mọi user test | Phủ trên gợi ý đúng, OPQ | Phủ trên gợi ý đúng, `hyb` |
 |---|---:|---:|---:|
