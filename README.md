@@ -210,6 +210,14 @@ Kết quả: [reports/fpgrowth_sweep.json](reports/fpgrowth_sweep.json) (số t�
 và [reports/fpgrowth_top_rules.md](reports/fpgrowth_top_rules.md) (20 luật lift cao nhất mỗi mức, kèm tên sản phẩm).
 Chạy cả ba mức cần vài trăm MB RAM trống cho 656.681 luật ở mức 0,0005.
 
+Mẫu tuần tự (PrefixSpan) trên chuỗi train có thứ tự, so với tập phổ biến không thứ tự cùng ngưỡng đếm:
+
+```powershell
+.\venv\Scripts\python.exe -m src.patterns prefixspan            # 0,0005 / 0,001 / 0,002, độ dài mẫu ≤ 3
+```
+
+Cần thư viện `prefixspan` (có trong `requirements.txt`) và `data/processed/id_mapping.json`. Chạy khoảng 30 giây. Kết quả: [reports/prefixspan_patterns.md](reports/prefixspan_patterns.md) (số mẫu, so sánh cặp có/không thứ tự, độ nhạy với thứ tự các item trùng ngày, hạn chế) và [reports/prefixspan_sweep.json](reports/prefixspan_sweep.json). Thứ tự các item trùng timestamp theo số dòng gốc (thực tế là thứ tự ASIN), nên báo cáo có thêm biến thể thứ tự chặt.
+
 AR-Rec (recommender từ luật kết hợp) và quét tham số. Lệnh đầu dùng mặc định `--max-len 4` và `--min-confidence 0.1`, không phải cấu hình được chọn (`--max-len 2 --min-support 0.0001 --min-confidence 0.05`). Lệnh quét mặc định ghi đè `reports/ar_rec_sweep.json` và `reports/ar_rec_sweep.md`; thêm `--output` và `--markdown` để ghi nơi khác.
 
 ```powershell
@@ -234,7 +242,24 @@ python -m src.clustering_compare
 | `semantic_ids_pq.npy` | `semantic_ids_pq.npy` | `1041c36d498ce30a750c9d46ca48d7c3f1acaeea6b229183f3450eab8c2e6d90` |
 | `semantic_ids_random.npy` | `semantic_ids_random.npy` | `b8e8eab7b77d716c4b06354a675824692ec45e60fe92b162c71bfbda72faa8ab` |
 
-Repo chưa có script tạo lại các file này (`scripts/build_semantic_ids.py` mới là khung rỗng) và chưa có liên kết tải cố định; cần nhận gói từ nhóm A. Lệnh so sánh Ward, k-means (mẫu 5.000 item, k = 64/256/1024) và DBSCAN cosine (toàn bộ item, MinPts 5/10/20, eps theo điểm gãy và phân vị của đường k-distance, PCA 50 và 20 chiều). Cấu hình có eps xấp xỉ 0 (từ MinPts item trùng embedding) hoặc đường k-distance phẳng bị bỏ qua riêng và ghi lý do, các cấu hình còn lại vẫn chạy. Kết quả: [reports/clustering_hier_dbscan.md](reports/clustering_hier_dbscan.md), [reports/clustering_hier_dbscan.json](reports/clustering_hier_dbscan.json), [reports/figures/dbscan_kdistance.png](reports/figures/dbscan_kdistance.png).
+Repo chưa có script tạo lại các file này (`scripts/build_semantic_ids.py` mới là khung rỗng) và chưa có liên kết tải cố định; cần nhận gói từ nhóm A. Lệnh so sánh Ward, k-means (mẫu 5.000 item, k = 64/256/1024) và DBSCAN cosine (toàn bộ item, MinPts 5/10/20, eps theo điểm gãy và phân vị của đường k-distance, PCA 50 và 20 chiều). Cấu hình có eps xấp xỉ 0 (từ MinPts item trùng embedding) hoặc đường k-distance phẳng bị bỏ qua riêng và ghi lý do, các cấu hình còn lại vẫn chạy. Khi `data/processed/semantic_ids.npy` tồn tại (hoặc truyền `--semantic-ids`), mỗi dòng thêm ARI với token đầu và số token chung của cặp cùng cụm / khác cụm / mọi cặp, kèm hình PCA 2 chiều tô theo cụm k-means và token đầu; k-means chạy thêm trên 768 chiều (bỏ bằng `--no-full-dim`; chiếm phần lớn thời gian chạy, khoảng 7 phút trên CPU). Kết quả: [reports/clustering_hier_dbscan.md](reports/clustering_hier_dbscan.md), [reports/clustering_hier_dbscan.json](reports/clustering_hier_dbscan.json), [reports/figures/dbscan_kdistance.png](reports/figures/dbscan_kdistance.png), [reports/figures/embedding_map_clusters_tokens.png](reports/figures/embedding_map_clusters_tokens.png).
+
+## Luật cấp nhóm và embedding đồng xuất hiện (phần C)
+
+```bash
+python -m src.group_rules      # luật kết hợp cấp brand và danh mục so với cấp item (khoảng 1 phút)
+python -m src.cooccurrence     # item2vec và SVD (PPMI) từ phần train (khoảng 8 phút, chủ yếu item2vec 100 epoch)
+```
+
+**Luật cấp nhóm** (`src/group_rules.py`). Item được gộp lên brand hoặc danh mục độ sâu 2, 3, 4 (tiền tố của đường dẫn `categories`), rồi chạy FP-Growth trên giao dịch train. Đo coverage và hit rate trên lịch sử validation, kèm Popularity chọn cùng số nhóm cho mỗi user. Kết quả: [reports/group_rules.md](reports/group_rules.md), [reports/group_rules.json](reports/group_rules.json). Đầu vào: `data/processed/{interactions.csv,items.jsonl,validation.jsonl}` và `data/splits/leave_last_out.csv`.
+
+**Embedding đồng xuất hiện** (`src/cooccurrence.py`). Ghi hai file vào `data/processed/` (không commit): `item_emb_cooc_item2vec.npy` và `item_emb_cooc_svd.npy`, mỗi file là ma trận 12.101 × 128 float32, hàng j ứng với `item_id` j + 1, mỗi hàng chuẩn hóa L2. Item không có vector là hàng toàn 0 (33 item không xuất hiện trong train, ở cả hai file). Báo cáo, SHA-256 hai file và phép thử tín hiệu trên validation: [reports/cooccurrence_embeddings.md](reports/cooccurrence_embeddings.md). Số epoch của item2vec (100) được chọn trên validation trong {5, 20, 50, 100}. Việc ghép với embedding văn bản theo α thuộc phía A; hai file nạp được qua chế độ (a) của adapter:
+
+```bash
+python -m adapters.load_ids emb --processed-dir <processed> --npy data/processed/item_emb_cooc_svd.npy --name cooc_svd
+```
+
+Phụ thuộc: `gensim==4.3.3` (đã ghim trong `requirements.txt`). Tái lập: item2vec cho cùng kết quả theo seed với `workers = 1` (đã kiểm giữa các giá trị `PYTHONHASHSEED`); SHA-256 của file SVD chỉ khớp khi cùng số luồng BLAS, khác số luồng làm các phần tử lệch cỡ 1e-11.
 
 ## Đối chiếu luật và k-means với semantic ID (phần C)
 
@@ -250,6 +275,14 @@ và `id_mapping.json` do pipeline dữ liệu tạo; `data/splits/leave_last_out
 semantic ID theo `id_mapping.json` và dừng nếu lệch; embedding không có cách kiểm tương tự. Báo cáo ghi kết quả kiểm và SHA-256 của các file đầu vào (mục "Đầu vào"). Lệnh chỉ dùng phần train để sinh luật (luật một item ⇒ một item, ba mức `min_support`, `min_confidence` 0,1),
 lấy 200 cặp có lift cao nhất, đếm số vị trí token trùng nhau của mỗi cặp rồi so với cặp ngẫu nhiên; đồng thời tính ARI giữa k-means (PCA 50 chiều, k = 256, seed 42–44)
 và token OPQ. Với cặp cùng thương hiệu, đối chứng hoán vị chỉ dùng item đủ `min_count` và hoán vị trong từng (brand, nhóm tần suất train) để không nhầm tần suất với tín hiệu mua kèm. Kết quả: [reports/semantic_alignment.md](reports/semantic_alignment.md), [reports/semantic_alignment.json](reports/semantic_alignment.json).
+
+## Hình cho mục RQ2 (phần C)
+
+```powershell
+.\venv\Scripts\python.exe -m src.rq2_figures
+```
+
+Vẽ `reports/figures/rq2_rules_vs_tokens.png` từ `reports/semantic_alignment.json` và `reports/figures/rq2_order_prediction.png` từ `reports/sequence_order.json` (cả hai file JSON do `src.semantic_alignment` và `src.sequence_order` sinh; không tính lại số liệu).
 
 ## Kiểm thử
 

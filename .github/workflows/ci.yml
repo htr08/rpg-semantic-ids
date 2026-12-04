@@ -5,46 +5,32 @@ on:
   push:
     branches: [main]
 
+# Push mới vào cùng PR thì hủy lượt chạy cũ.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Plan yêu cầu Python 3.10+; 3.10 là mức thấp nhất, 3.12 là môi trường làm việc hằng ngày.
+        python-version: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements-ci.txt
 
-      # Chỉ cài các gói nhẹ cần cho pytest; torch, recbole, faiss không cài trong CI.
-      # Bổ sung vào danh sách khi test trong src/ bắt đầu import thêm thư viện.
-      # mlxtend: test FP-Growth trong tests/test_patterns.py.
+      # Danh sách gói nằm trong requirements-ci.txt (đã commit) để các branch không xung đột ở file workflow.
       - name: Install dependencies
-        run: |
-          grep -E '^(numpy|scipy|pandas|pyyaml|scikit-learn|mlxtend|pytest)==' requirements.txt > requirements-ci.txt
-          pip install -r requirements-ci.txt
+        run: pip install -r requirements-ci.txt
 
+      # -rs in lý do mọi test bị bỏ qua để thấy test nào không chạy trong CI.
       - name: Run tests
-        run: pytest
-
-  # Test cần faiss thật (PQ/OPQ của src/tokenizer.py, căn chỉnh mã–chiều của ID lai trong src/behavior_ids.py).
-  # Job chính không cài faiss nên các test này bị skip ở đó.
-  test-faiss:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-          cache: pip
-          cache-dependency-path: requirements.txt
-
-      - name: Install dependencies
-        run: |
-          grep -E '^(numpy|scipy|pandas|pyyaml|scikit-learn|pytest|faiss-cpu)==' requirements.txt | sed 's/ *#.*//' > requirements-ci.txt
-          pip install -r requirements-ci.txt
-
-      - name: Run faiss tests
-        run: pytest tests/test_tokenizer.py tests/test_behavior_ids.py -rs
+        run: pytest -rs
