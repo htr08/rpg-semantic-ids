@@ -20,11 +20,13 @@ from src.clustering_compare import (
     k_distances,
     knee_index,
     main,
+    plot_embedding_map,
     plot_kdistance,
     run_comparison,
     run_dbscan,
     run_hierarchical,
     skip_reason,
+    token_alignment,
 )
 
 
@@ -181,9 +183,59 @@ class ComparisonTests(unittest.TestCase):
         result, _ = run_comparison(self.points, n_components=5, ks=(3,), min_samples_list=(4,), eps_quantiles=(0.5,),
                                    extra_dbscan_dims=(), sample_size=60, n_init=1, seed=0)
         text = format_markdown(result)
-        self.assertIn("| ward | 3 |", text)
-        self.assertIn("| kmeans | 3 |", text)
+        self.assertIn("| ward | 5 | 3 |", text)
+        self.assertIn("| kmeans | 5 | 3 |", text)
+        self.assertNotIn("ARI với token đầu", text)  # không có semantic ID thì không có cột đối chiếu
         self.assertIn("| 5 | 4 | knee |", text)
+
+    def test_token_alignment_hand_computed(self):
+        ids = np.array([[0, 1], [0, 2], [1, 1], [1, 2]])
+        result = token_alignment(ids, np.array([0, 0, 1, 1]))
+        self.assertEqual(result["ari_first_token"], 1.0)  # nhãn trùng token đầu
+        self.assertAlmostEqual(result["shared_within"], 1.0)  # (0,1) và (2,3) cùng token đầu, khác token sau
+        self.assertAlmostEqual(result["shared_between"], 0.5)  # (0,2) và (1,3) cùng token sau
+        self.assertAlmostEqual(result["shared_all"], 4 / 6)
+        self.assertEqual((result["pairs_within"], result["pairs_between"]), (2, 4))
+
+    def test_token_alignment_matches_brute_force_and_ignores_noise(self):
+        rng = np.random.default_rng(3)
+        ids = rng.integers(0, 4, size=(40, 6))
+        labels = rng.integers(-1, 5, size=40)
+        result = token_alignment(ids, labels)
+        keep = np.flatnonzero(labels != NOISE)
+        within, between = [], []
+        for a in range(len(keep)):
+            for b in range(a + 1, len(keep)):
+                shared = int((ids[keep[a]] == ids[keep[b]]).sum())
+                (within if labels[keep[a]] == labels[keep[b]] else between).append(shared)
+        self.assertAlmostEqual(result["shared_within"], np.mean(within))
+        self.assertAlmostEqual(result["shared_between"], np.mean(between))
+        self.assertAlmostEqual(result["shared_all"], np.mean(within + between))
+        self.assertAlmostEqual(result["ari_first_token"], adjusted_rand_score(ids[keep, 0], labels[keep]))
+
+    def test_token_alignment_without_pairs_gives_none(self):
+        ids = np.array([[0, 1], [1, 1], [2, 2]])
+        singletons = token_alignment(ids, np.array([0, 1, 2]))
+        self.assertIsNone(singletons["shared_within"])
+        one_cluster = token_alignment(ids, np.array([0, 0, 0]))
+        self.assertIsNone(one_cluster["shared_between"])
+        self.assertIsNone(token_alignment(ids, np.array([-1, -1, 0]))["shared_all"])
+        with self.assertRaises(ValueError):
+            token_alignment(ids, np.array([0, 1]))
+
+    def test_run_comparison_with_ids_and_full_dim_adds_columns(self):
+        ids = np.random.default_rng(1).integers(0, 8, size=(self.points.shape[0], 4))
+        result, _ = run_comparison(self.points, n_components=5, ks=(3,), min_samples_list=(4,), eps_quantiles=(0.5,),
+                                   extra_dbscan_dims=(), sample_size=60, n_init=1, seed=0, ids=ids, full_dim=True)
+        self.assertEqual([(r["algorithm"], r["dim"]) for r in result["sample_algorithms"]],
+                         [("ward", 5), ("kmeans", 5), ("kmeans", self.points.shape[1])])
+        self.assertTrue(all("token_alignment" in r for r in result["sample_algorithms"]))
+        self.assertTrue(all("token_alignment" in r for r in result["dbscan"] if not r["skipped"]))
+        text = format_markdown(result)
+        self.assertIn("ARI với token đầu", text)
+        self.assertIn("| kmeans | 12 | 3 |", text)
+        with self.assertRaises(ValueError):
+            run_comparison(self.points, n_components=5, ks=(3,), ids=ids[:-1])
 
     def test_file_sha256_matches_hashlib(self):
         import hashlib
@@ -326,6 +378,65 @@ class ComparisonTests(unittest.TestCase):
                     "--markdown", str(root / "r.md"), "--figure", str(figure)]
             self.assertEqual(main(args), 0)
             self.assertGreater(figure.stat().st_size, 0)
+
+
+    def test_sample_alignment_uses_matching_rows(self):
+        # token đầu = nhãn blob thật, các cột còn lại ngẫu nhiên: nếu ids lệch hàng so với mẫu thì ARI giảm mạnh.
+        truth = np.repeat(np.arange(3), 30)
+        ids = np.column_stack([truth, np.random.default_rng(2).integers(0, 50, size=(90, 3))])
+        result, _ = run_comparison(self.points, n_components=5, ks=(3,), min_samples_list=(4,), eps_quantiles=(0.5,),
+                                   extra_dbscan_dims=(), sample_size=60, n_init=1, seed=0, ids=ids)
+        kmeans = next(r for r in result["sample_algorithms"] if r["algorithm"] == "kmeans")
+        self.assertGreater(kmeans["token_alignment"]["ari_first_token"], 0.95)
+        self.assertGreater(kmeans["token_alignment"]["shared_within"], kmeans["token_alignment"]["shared_between"])
+
+    def test_token_alignment_small_integer_dtypes(self):
+        rng = np.random.default_rng(5)
+        labels = rng.integers(-1, 6, size=120)
+        ids64 = rng.integers(0, 256, size=(120, 8))
+        expected = token_alignment(ids64, labels)
+        for dtype in (np.uint8, np.int16):
+            got = token_alignment(ids64.astype(dtype), labels)
+            for key in ("shared_within", "shared_between", "shared_all", "ari_first_token"):
+                self.assertAlmostEqual(got[key], expected[key])
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "CI không cài matplotlib")
+    def test_main_with_semantic_ids_writes_map_and_alignment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            np.save(root / "emb.npy", self.points)
+            np.save(root / "ids.npy", np.random.default_rng(1).integers(0, 8, size=(self.points.shape[0], 4)).astype(np.uint8))
+            args = ["--embeddings", str(root / "emb.npy"), "--semantic-ids", str(root / "ids.npy"), "--components", "5",
+                    "--ks", "3", "--min-samples", "4", "--extra-dbscan-dims", "--sample-size", "60", "--n-init", "1",
+                    "--output", str(root / "r.json"), "--markdown", str(root / "r.md"), "--figure", "",
+                    "--map-figure", str(root / "map.png")]
+            self.assertEqual(main(args), 0)  # 90 item: k của hình là min(64, n)
+            self.assertGreater((root / "map.png").stat().st_size, 0)
+            self.assertIn("semantic_ids_sha256", json.loads((root / "r.json").read_text(encoding="utf-8")))
+            text = (root / "r.md").read_text(encoding="utf-8")
+            self.assertIn("ARI với token đầu", text)
+            self.assertIn("| kmeans | 12 | 3 |", text)
+            self.assertEqual(main(args + ["--no-full-dim"]), 0)
+            self.assertNotIn("| kmeans | 12 | 3 |", (root / "r.md").read_text(encoding="utf-8"))
+
+    def test_main_rejects_semantic_ids_with_wrong_row_count_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            np.save(root / "emb.npy", self.points)
+            np.save(root / "ids.npy", np.zeros((self.points.shape[0] - 1, 4), dtype=np.uint8))
+            args = ["--embeddings", str(root / "emb.npy"), "--semantic-ids", str(root / "ids.npy"), "--components", "5",
+                    "--ks", "3", "--output", str(root / "r.json"), "--markdown", str(root / "r.md"), "--figure", ""]
+            self.assertEqual(main(args), 1)
+            self.assertFalse((root / "r.json").exists())
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "CI không cài matplotlib")
+    def test_plot_embedding_map_clamps_top_and_handles_few_groups(self):
+        points = np.random.default_rng(0).normal(size=(30, 2))
+        with tempfile.TemporaryDirectory() as directory:
+            for top in (3, 20):
+                path = Path(directory) / f"m{top}.png"
+                plot_embedding_map(points, np.arange(30) % 2, np.arange(30) % 12, path, k=2, top=top, pca_dim=5)
+                self.assertGreater(path.stat().st_size, 0)
 
 
 if __name__ == "__main__":
