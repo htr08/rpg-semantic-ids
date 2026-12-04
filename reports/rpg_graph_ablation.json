@@ -181,5 +181,39 @@
       "elapsed_seconds": 28.01,
       "rpg_float32_mean_visited_items": 6568.53173828125
     }
+  },
+  "post_hoc": {
+    "reference_adjacency_sha256": "c4a904326607fc5c8ee4c0b3920f5db7169cc096226b6e2e3b3baca0ba3df90b",
+    "note": "Bậc vào lấy từ adjacency CPU của RQ3 (khác adjacency GPU ở 12/12.101 hàng).",
+    "runs": {
+      "native": {
+        "coverage@10_unseen": 0.5088009255433436,
+        "long_tail_ratio@10_unseen": 0.18931769028916104,
+        "seen_slot_share@10": 0.05247507042883334,
+        "users_with_seen_item_in_top_10": 7476,
+        "spearman_reference_indegree_vs_top10_count": 0.18800192428794377
+      },
+      "mutual": {
+        "coverage@10_unseen": 0.5100404925212793,
+        "long_tail_ratio@10_unseen": 0.189684260921349,
+        "seen_slot_share@10": 0.05258239055582883,
+        "users_with_seen_item_in_top_10": 7501,
+        "spearman_reference_indegree_vs_top10_count": 0.18693962978396012
+      },
+      "indegree_cap": {
+        "coverage@10_unseen": 0.5107015949095116,
+        "long_tail_ratio@10_unseen": 0.1901212603868777,
+        "seen_slot_share@10": 0.05253767383624737,
+        "users_with_seen_item_in_top_10": 7497,
+        "spearman_reference_indegree_vs_top10_count": 0.18628447813673457
+      },
+      "random_matched": {
+        "coverage@10_unseen": 0.5863151805635898,
+        "long_tail_ratio@10_unseen": 0.23570354967255958,
+        "seen_slot_share@10": 0.0431516343961007,
+        "users_with_seen_item_in_top_10": 6629,
+        "spearman_reference_indegree_vs_top10_count": 0.20681657304308076
+      }
+    }
   }
 }
