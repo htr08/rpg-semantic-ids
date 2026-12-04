@@ -158,7 +158,9 @@ def main(argv=None):
         if len(embeddings) != len(items):
             raise ValueError("Embedding và catalog có số item khác nhau")
         args.work_dir.mkdir(parents=True, exist_ok=True)
-        shared = {"semantic_ids_sha256": sha256_file(args.semantic_ids), "config_sha256": sha256_file(args.config)}
+        # Thứ tự item và nhãn danh mục (NMI/AMI của Louvain) lấy từ dữ liệu đã xử lý, nên cache gắn cả manifest.
+        shared = {"semantic_ids_sha256": sha256_file(args.semantic_ids), "config_sha256": sha256_file(args.config),
+                  "split_manifest_sha256": sha256_file(args.splits_dir / "manifest.json")}
         trained, randomized, inputs = {}, {}, {}
         for seed, checkpoint in zip(SEEDS, args.checkpoints, strict=True):
             weights = load_checkpoint_weights(checkpoint)

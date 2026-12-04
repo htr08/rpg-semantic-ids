@@ -1,7 +1,9 @@
 """Kiểm tra đồ thị giải mã và phép đo bậc vào của RQ3."""
 
+import hashlib
 import json
 import sys
+import types
 from types import SimpleNamespace
 
 import networkx as nx
@@ -235,3 +237,75 @@ def test_louvain_cache_is_tied_to_adjacency_and_seed(tmp_path, monkeypatch):
     assert seeds == list(range(42, 52))
     with pytest.raises(ValueError, match="không được dựng từ đầu vào hiện tại"):
         robustness.community_trials(adjacency, {}, tmp_path, True, 42, {"adjacency_sha256": "y"})
+
+
+# --- degree_trials và main() của scripts.analyze_graph_robustness (review 04/12) ---
+
+def adjacency_from(rows):
+    return np.array(rows, dtype=np.int64)
+
+
+# 6 item, mỗi hàng: tự nối rồi 3 láng giềng. Bậc vào (bỏ tự nối) tính tay: [5, 4, 3, 2, 2, 2].
+TRAINED = adjacency_from([[1, 2, 3, 4], [2, 1, 3, 5], [3, 1, 2, 6], [4, 1, 2, 3], [5, 1, 6, 2], [6, 1, 5, 4]])
+# Đổi nhãn item x -> 7 - x ở cả nguồn và đích: bậc vào thành [2, 2, 2, 3, 4, 5].
+RELABELED = adjacency_from([[7 - x for x in TRAINED[6 - item]] for item in range(1, 7)])
+# Spearman tính tay giữa [5, 4, 3, 2, 2, 2] và [2, 2, 2, 3, 4, 5] (hạng trung bình khi hòa): −13,5 / 15,5.
+RHO_REVERSED = -27 / 31
+
+
+def test_degree_trials_compares_trained_with_control_and_seeds():
+    trained = {42: TRAINED, 43: TRAINED, 44: RELABELED}
+    randomized = {42: RELABELED, 43: RELABELED, 44: TRAINED}
+    result = robustness.degree_trials(trained, randomized, np.arange(6), {6})
+    for name in ("decoding", "n10"):
+        by_seed = result[name]["by_seed"]
+        assert by_seed[42]["trained"]["indegree"]["p100"] == 5
+        for seed in (42, 43, 44):
+            assert by_seed[seed]["spearman_trained_vs_random_token_weights"] == pytest.approx(RHO_REVERSED)
+        between = {tuple(row["seeds"]): row for row in result[name]["between_trained_seeds"]}
+        assert between[(42, 43)]["spearman"] == pytest.approx(1)
+        assert between[(42, 44)]["spearman"] == pytest.approx(RHO_REVERSED)
+        assert between[(43, 44)]["spearman"] == pytest.approx(RHO_REVERSED)
+        # Chỉ có 6 item nên top-20 của mỗi seed là cả catalog.
+        assert {row["top20_overlap"] for row in between.values()} == {6}
+
+
+def test_main_rejects_parity_of_another_adjacency(tmp_path, monkeypatch, capsys):
+    torch = types.ModuleType("torch")
+    torch.__version__ = "test"
+    torch.float32 = "float32"
+    torch.randn = lambda shape, dtype, generator: np.zeros(shape)
+    torch.Generator = lambda: types.SimpleNamespace(manual_seed=lambda seed: None)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    items = [{"item_id": item} for item in (1, 2, 3)]
+    context = types.SimpleNamespace(train_counts={1: 0, 2: 0, 3: 0}, head_items=set())
+    monkeypatch.setattr(robustness, "load_catalog", lambda *args: (np.zeros((3, 2), dtype=int), items, context, None))
+    monkeypatch.setattr(robustness, "load_embeddings", lambda path: np.zeros((3, 4)))
+    monkeypatch.setattr(robustness, "load_checkpoint_weights", lambda path: np.zeros((5, 2)))
+    monkeypatch.setattr(robustness, "build_adjacency", lambda *args, **kwargs: np.tile([1, 2, 3], (3, 4))[:, :11])
+    config = tmp_path / "graph.yaml"
+    config.write_text("n_edges: 11\ncodebook_size: 2\nblock_size: 2\nlouvain_seed: 42\n", encoding="utf-8")
+    splits = tmp_path / "splits"
+    splits.mkdir()
+    (splits / "manifest.json").write_text("{}", encoding="utf-8")
+    checkpoints = []
+    for seed in (42, 43, 44):
+        path = tmp_path / f"main_s{seed}.pth"
+        path.write_bytes(str(seed).encode())
+        checkpoints.append(str(path))
+    for name in ("ids.sem_ids", "emb.npy"):
+        (tmp_path / name).write_bytes(b"x")
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "parity_42.json").write_text(json.dumps({"adjacency_sha256": "khác"}), encoding="utf-8")
+    with pytest.raises(SystemExit) as exit_info:
+        robustness.main(["--checkpoints", *checkpoints, "--semantic-ids", str(tmp_path / "ids.sem_ids"),
+                         "--embedding", str(tmp_path / "emb.npy"), "--config", str(config),
+                         "--splits-dir", str(splits), "--processed-dir", str(tmp_path),
+                         "--work-dir", str(work), "--output", str(tmp_path / "out.json")])
+    assert exit_info.value.code == 1
+    assert "Parity của seed 42 không khớp adjacency" in capsys.readouterr().err
+    assert not (tmp_path / "out.json").exists()
+    # Cache seed 42 dựng trước lượt kiểm parity ghi cả manifest dữ liệu (thứ tự item, nhãn danh mục).
+    record = json.loads((work / "main_s42.npy.inputs.json").read_text(encoding="utf-8"))
+    assert record["split_manifest_sha256"] == hashlib.sha256(b"{}").hexdigest()
