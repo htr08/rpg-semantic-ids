@@ -328,3 +328,6 @@ qua checksum ghi trong `metrics.json` của bộ chấm chung. Các file `main_s
 `main_s43_salvage.json` trong gói A cung cấp lượt đối chiếu bổ sung. Có thể
 bỏ hai cờ `--rng-export` để chỉ tổng hợp sáu lượt chính.
 [Kết quả và checksum](../reports/rpg_ranking_exports.json).
+
+Xem [ablation và đồ thị giảm hub](../reports/rpg_graph_ablation.md) để chấm lại
+checkpoint OPQ khi thay đổi cách tìm ứng viên.

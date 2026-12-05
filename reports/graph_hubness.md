@@ -8,7 +8,7 @@
 
 Ba checkpoint OPQ seed 42–44 dùng cùng semantic ID cho 12.101 sản phẩm Beauty, ghép theo ASIN. Điểm giữa hai sản phẩm là trung bình cosine đã đưa về [0, 1] qua 32 vị trí token. Đồ thị giải mã giữ 200 ứng viên mỗi hàng theo cấu hình Beauty, sau khi bỏ tự nối còn 199 cạnh ra mỗi item. Phép đo N₁₀ lấy 10 láng giềng khác nguồn có hạng cao nhất để kiểm tra hubness ở phạm vi nhỏ hơn. Hub trong bảng là 20 item có bậc vào cao nhất, hòa thì ưu tiên `item_id` nhỏ hơn. [Cấu hình nhóm](../configs/rpg_main.yaml#L29) · [Lệnh Beauty của RPG](https://github.com/facebookresearch/RPG_KDD2025/blob/7dcf95ce9e08601810efdd1c850ed6dada5f97c2/README.md)
 
-Trên CPU, cả 2.420.200 vị trí adjacency của mỗi checkpoint đều khớp với hai hàm dựng đồ thị RPG tại commit `7dcf95c`, kể cả thứ tự. Với seed 42, đối chiếu adjacency CPU và GPU cho thấy 1.010 hàng khác thứ tự và 12 hàng khác tập láng giềng (#24, chưa merge); mức lệch này không đáng kể với thống kê bậc vào. [Đối chiếu CPU, checksum và phiên bản](graph_robustness.json) · [Đối chiếu CPU/GPU](https://github.com/htr08/rpg-semantic-ids/blob/e50480b16f1609f6273e186c4efc3d429ac635a0/reports/rpg_graph_ablation.md)
+Trên CPU, cả 2.420.200 vị trí adjacency của mỗi checkpoint đều khớp với hai hàm dựng đồ thị RPG tại commit `7dcf95c`, kể cả thứ tự. Với seed 42, đối chiếu adjacency CPU và GPU cho thấy 1.010 hàng khác thứ tự và 12 hàng khác tập láng giềng (nâng cấp phụ RQ3); mức lệch này không đáng kể với thống kê bậc vào. [Đối chiếu CPU, checksum và phiên bản](graph_robustness.json) · [Đối chiếu CPU/GPU](rpg_graph_ablation.md)
 
 ## Bậc vào và độ phổ biến
 
@@ -36,7 +36,7 @@ Khoảng trong bảng là min–max qua ba seed. Đối chứng đồ thị ng�
 | N₁₀ | Trọng số token ngẫu nhiên | 0,059–0,071 (p < 10⁻¹⁰) | 8–12/20 |
 | N₁₀ | Đồ thị ngẫu nhiên cùng bậc ra | −0,012 – −0,011 | 3–5/20 |
 
-Ở k = 200, đồ thị đã train liên hệ với độ phổ biến yếu hơn đối chứng cùng mã OPQ. Ở N₁₀ cả hai cùng có tương quan dương nhỏ và số hub phổ biến chồng lấn nhau. Bậc vào cũng tương quan dương với số lần xuất hiện trong top-10 của RPG ở seed 42 (ρ ≈ 0,188; #22, chưa merge, một seed). [Bảng từng seed](graph_robustness.json) · [Phân tích top-10 ở PR #22](https://github.com/htr08/rpg-semantic-ids/blob/b89a119ca5c94b2f8b398695fdb983b283f33739/reports/rq4_analysis.md#b%E1%BB%95-sung-rq3--hub-trong-top-10)
+Ở k = 200, đồ thị đã train liên hệ với độ phổ biến yếu hơn đối chứng cùng mã OPQ. Ở N₁₀ cả hai cùng có tương quan dương nhỏ và số hub phổ biến chồng lấn nhau. Bậc vào cũng tương quan dương với số lần xuất hiện trong top-10 của RPG ở seed 42 (ρ ≈ 0,188; một seed). [Bảng từng seed](graph_robustness.json) · [Phân tích top-10 ở RQ4](rq4_analysis.md#bổ-sung-rq3--hub-trong-top-10)
 
 ![Phân bố bậc vào và tương quan với độ phổ biến ở checkpoint seed 42, k = 200](figures/graph_hubness.png)
 

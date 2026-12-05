@@ -50,7 +50,7 @@ def write_rankings(path, rankings, *, overwrite):
         temporary.replace(path)
 
 
-def run_with_rankings(pipeline, processed_dir, output, *, overwrite=False):
+def run_with_rankings(pipeline, processed_dir, output, *, overwrite=False, visited=None):
     """Thu ranking từ chính generate() dùng để tính metric ở lượt test."""
     if pipeline.accelerator.num_processes != 1 or pipeline.config["use_ddp"]:
         raise ValueError("Xuất ranking chỉ hỗ trợ một tiến trình")
@@ -65,13 +65,15 @@ def run_with_rankings(pipeline, processed_dir, output, *, overwrite=False):
     k = max(pipeline.config["topk"])
     max_history = pipeline.config["max_item_seq_len"]
     rankings = {}
+    visited_counts = {}
 
     def capture(batch, *args, **kwargs):
         generated = generate({key: value for key, value in batch.items() if key != USER_COLUMN}, *args, **kwargs)
         predictions = generated[0] if isinstance(generated, tuple) else generated
+        batch_users = batch[USER_COLUMN].tolist()
         # RPG trả tensor (batch, k, 1) vì mỗi ứng viên có một item ID.
         for user, items, labels, input_ids in zip(
-            batch[USER_COLUMN].tolist(), predictions.squeeze(-1).tolist(),
+            batch_users, predictions.squeeze(-1).tolist(),
             batch["labels"].tolist(), batch["input_ids"].tolist(), strict=True,
         ):
             sample = expected.get(user)
@@ -83,6 +85,14 @@ def run_with_rankings(pipeline, processed_dir, output, *, overwrite=False):
             if len(items) != k or len(set(items)) != k or any(not 1 <= item <= n_items for item in items):
                 raise ValueError(f"Ranking của user {user} thiếu item, có item trùng hoặc ID ngoài catalog")
             rankings[user] = items
+        if visited is not None:
+            if not isinstance(generated, tuple) or len(generated) != 2:
+                raise ValueError("RPG không trả số item đã thăm")
+            counts = generated[1].squeeze(-1).tolist()
+            for user, count in zip(batch_users, counts, strict=True):
+                if not k <= count <= n_items or int(count) != count:
+                    raise ValueError(f"Số item đã thăm của user {user} ngoài phạm vi")
+                visited_counts[user] = int(count)
         return generated
 
     pipeline.tokenized_datasets["test"] = test_data.add_column(USER_COLUMN, users).with_format("torch")
@@ -100,4 +110,6 @@ def run_with_rankings(pipeline, processed_dir, output, *, overwrite=False):
         if not math.isclose(value, result["test_results"][metric], rel_tol=0, abs_tol=1e-6):
             raise ValueError(f"{metric} lệch giữa bộ chấm chung ({value}) và RPG ({result['test_results'][metric]})")
     write_rankings(output, rankings, overwrite=overwrite)
+    if visited is not None:
+        visited.update(visited_counts)
     return result, len(rankings), k
