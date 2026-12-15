@@ -184,7 +184,7 @@ Metadata được xuất theo cùng mapping item, chưa ghép văn bản hay enc
 - `data/splits/manifest.json`: nguồn dữ liệu, cấu hình và checksum các đầu ra (commit).
 
 Quy ước từng file, cách đọc bộ chia và đầu vào cho A/B/C: [docs/data_contract.md](docs/data_contract.md).
-`scripts/run_all.sh` chạy ba bước: tải dữ liệu, tiền xử lý và EDA; các bước mô hình/khai phá chưa được kích hoạt.
+`scripts/run_all.sh` chạy lại pipeline theo chặng: `data` (tải, tiền xử lý, EDA), `rq2` (khai phá mẫu, AR-Rec, embedding đồng xuất hiện), `ids` (phân cụm và đối chiếu luật ↔ token, cần gói ID của A trong `data/processed/`), `tables` (tạo lại bảng so sánh biến thể RPG từ kết quả đã commit và đối chiếu với bản trong repo), và `gpu` (chỉ in các bước cần GPU, chạy ở đâu). `bash scripts/run_all.sh --help` liệt kê tùy chọn; `--dry-run` chỉ in lệnh, `--skip-slow` bỏ hai bước trên 10 phút. Trên Windows chạy bằng Git Bash.
 
 ## EDA tuần 1 của B
 
