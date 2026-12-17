@@ -1,40 +1,3 @@
-"""Chạy code gốc RPG_KDD2025 (không sửa) với cấu hình của nhóm; mọi output ghi ra một thư mục gốc.
-
-Dùng trên Colab (code gốc clone ở ``/content/RPG_KDD2025`` tại commit 7dcf95c, output trên Google Drive)::
-
-    python scripts/run_rpg.py --seed=42                                  # cấu hình chính -> run_id main_s42
-    python scripts/run_rpg.py --sent_emb_model=x/pq --seed=42            # adapter chế độ (b) -> run_id pq_s42
-    python scripts/run_rpg.py --sent_emb_model=x/behav --seed=42         # chế độ (a); số chiều lấy từ behav.adapter.json
-    python scripts/run_rpg.py --checkpoint=<root>/ckpt/main_s42/<file>.pth   # chỉ chấm test -> run_id main_s42_salvage
-
-Khác lệnh trong README của code gốc ở 3 điểm:
-
-1. Encoder: config mặc định của code gốc dùng ``text-embedding-3-large`` (OpenAI, cần API trả phí);
-   nhóm dùng ``sentence-t5-base`` 768 chiều với PCA 128 như dòng đang comment trong
-   ``genrec/models/RPG/config.yaml``. Mốc so sánh là NDCG@10 = 0,0429 (Table 4 của paper).
-   Siêu tham số khớp ``configs/rpg_main.yaml`` (có test kiểm tra).
-2. Tên file checkpoint: code gốc ghép toàn bộ tham số dòng lệnh vào tên file; với các tham số trên
-   tên dài khoảng 276 ký tự, vượt giới hạn 255. Script truyền config bằng Python và rút gọn
-   ``sys.argv`` trước khi gọi code gốc.
-3. Output: cache, checkpoint, log và kết quả ghi vào ``--root`` (mặc định Drive) để không mất khi
-   runtime Colab ngắt. Mỗi lần chạy ghi ``results/<run_id>.json`` và thêm một dòng ``results/log.csv``.
-
-``run_id`` mặc định theo encoder và seed (``main_s42``, ``pq_s42``...), nên các biến thể không ghi
-đè kết quả của nhau. Nếu ``results/<run_id>.json`` đã có, script dừng ngay trước khi train
-(thêm ``--overwrite_results`` để chạy lại).
-
-Adapter (``adapters/load_ids.py``) ghi file của nhóm vào cache; ``--sent_emb_model=x/<tên>`` khiến
-code gốc đọc file đó thay cho file của nó. Trước khi train, script kiểm tra file adapter có tồn tại,
-đủ item, và (chế độ a) kích thước khớp ``--sent_emb_dim``.
-
-Chế độ ``--checkpoint`` chỉ chấm test: code gốc trả ``best_epoch`` và điểm validation rỗng
-(``trainer.py`` dòng 75–78), nên script lấy hai giá trị này từ ``results/<run gốc>.json`` nếu có
-(run gốc = tên thư mục chứa checkpoint) và ghi ``source_run``.
-
-Dùng ``--rankings-output`` cùng ``--checkpoint`` để xuất top-K của lượt chấm test theo mapping chung.
-
-Phụ trách: A (huấn luyện và chấm RPG), B (xuất ranking).
-"""
 from __future__ import annotations
 
 import argparse
@@ -57,7 +20,7 @@ LOG_COLUMNS = ["run_id", "seed", "gpu_hours", "best_epoch", "val_ndcg10",
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="python scripts/run_rpg.py", description=__doc__.split("\n")[0])
+    p = argparse.ArgumentParser(prog="python scripts/run_rpg.py", description='Chạy code gốc RPG_KDD2025 (không sửa) với cấu hình của nhóm; mọi output ghi ra một thư mục gốc.')
     p.add_argument("--repo", default=DEFAULT_REPO, help="thư mục code gốc RPG_KDD2025 (commit 7dcf95c)")
     p.add_argument("--root", default=DEFAULT_ROOT, help="thư mục gốc chứa cache, ckpt, logs, results")
     p.add_argument("--seed", type=int, default=42)
@@ -74,7 +37,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--sent_emb_dim", type=int, default=None,
                    help="số chiều embedding; mặc định 768, hoặc lấy từ <tên>.adapter.json ở chế độ (a)")
     p.add_argument("--checkpoint", default=None, help="chỉ chấm test từ checkpoint có sẵn, không train")
-    # Cờ mới dùng gạch ngang; bí danh gạch dưới để cùng kiểu với --run_id, --sent_emb_model.
     p.add_argument("--rankings-output", "--rankings_output", dest="rankings_output", type=Path,
                    help="xuất ranking test JSONL từ checkpoint")
     p.add_argument("--processed-dir", "--processed_dir", dest="processed_dir", type=Path,
@@ -90,14 +52,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def adapter_name(args: argparse.Namespace) -> str | None:
-    """Tên file adapter nếu đang dùng adapter (``x/<tên>``), ngược lại None."""
     if args.sent_emb_model == DEFAULT_SENT_EMB_MODEL:
         return None
     return os.path.basename(args.sent_emb_model)
 
 
 def source_run_seed(root: str | Path, source: str) -> int | None:
-    """Seed train của run gốc: lấy từ ``results/<run gốc>.json``, không có thì từ hậu tố ``_s<seed>``."""
     path = results_path(root, source)
     if path.exists():
         seed = json.loads(path.read_text(encoding="utf-8")).get("seed")
@@ -114,7 +74,6 @@ def default_run_id(args: argparse.Namespace) -> str:
         source = Path(args.checkpoint).parent.name
         if not args.rankings_output:
             return f"{source}_salvage"
-        # Trùng tên scripts/summarize_rpg_rankings.py đọc; chỉ thêm seed khi giải mã bằng seed khác lúc train.
         same_seed = source_run_seed(args.root, source) == args.seed
         return f"{source}_rankings" if same_seed else f"{source}_rankings_s{args.seed}"
     name = adapter_name(args)
@@ -122,19 +81,15 @@ def default_run_id(args: argparse.Namespace) -> str:
 
 
 def build_config(args: argparse.Namespace) -> dict:
-    """Config truyền cho ``genrec.pipeline.Pipeline`` của code gốc (tên khóa đúng như code gốc dùng)."""
     run_id = default_run_id(args)
     root = args.root
     cfg = {
-        # cấu hình Beauty theo README của code gốc (khớp configs/rpg_main.yaml)
         "category": "Beauty", "lr": 0.01, "temperature": 0.03,
         "n_codebook": args.n_codebook, "codebook_size": 256,
         "num_beams": 20, "n_edges": 200, "propagation_steps": 3,
-        # encoder mở thay cho OpenAI (dòng comment trong genrec/models/RPG/config.yaml)
         "sent_emb_model": args.sent_emb_model,
         "sent_emb_dim": args.sent_emb_dim or DEFAULT_SENT_EMB_DIM, "sent_emb_pca": 128,
         "rand_seed": args.seed, "epochs": args.epochs, "run_id": run_id,
-        # mọi output vào --root
         "cache_dir": f"{root}/{args.cache_name}/",
         "ckpt_dir": f"{root}/ckpt/{run_id}/",
         "log_dir": f"{root}/logs/",
@@ -142,7 +97,7 @@ def build_config(args: argparse.Namespace) -> dict:
         "faiss_omp_num_threads": os.cpu_count() or 2,
     }
     if args.checkpoint:
-        cfg["steps"] = 0  # code gốc bỏ qua train khi steps = 0, chỉ chấm test
+        cfg["steps"] = 0
     return cfg
 
 
@@ -151,17 +106,12 @@ def results_path(root: str | Path, run_id: str) -> Path:
 
 
 def check_results_free(root: str | Path, run_id: str, overwrite: bool = False) -> None:
-    """Dừng sớm nếu run_id đã có kết quả, để không train xong mới phát hiện ghi đè."""
     path = results_path(root, run_id)
     if path.exists() and not overwrite:
         raise FileExistsError(f"{path} đã tồn tại; đặt --run_id khác hoặc thêm --overwrite_results")
 
 
 def check_adapter(args: argparse.Namespace) -> dict | None:
-    """Kiểm tra file adapter trước khi train; điền ``args.sent_emb_dim`` cho chế độ (a).
-
-    Trả về None nếu không dùng adapter.
-    """
     name = adapter_name(args)
     if name is None:
         if args.n_codebook != 32:
@@ -179,7 +129,6 @@ def check_adapter(args: argparse.Namespace) -> dict | None:
 
 
 def source_run_metrics(root: str | Path, checkpoint: str) -> dict:
-    """best_epoch và điểm validation của run đã tạo checkpoint (run = thư mục cha của file .pth)."""
     source = Path(checkpoint).parent.name
     path = results_path(root, source)
     if not path.exists():
@@ -190,11 +139,6 @@ def source_run_metrics(root: str | Path, checkpoint: str) -> dict:
 
 
 def patch_torchvision_videoreader() -> bool:
-    """Vá tương thích Colab (14/11/2026): ``datasets`` 4.0.0 import ``torchvision.io.VideoReader`` khi
-    tensor hóa batch, nhưng torchvision mới đã bỏ class này nên báo ImportError ở batch đầu tiên.
-    Thêm một class rỗng: ``isinstance(x, VideoReader)`` luôn False nên dữ liệu vẫn tensor hóa bình thường.
-    Trả về True nếu đã vá.
-    """
     try:
         import torchvision.io as tvio
     except ImportError:
@@ -210,7 +154,6 @@ def patch_torchvision_videoreader() -> bool:
 
 
 def write_results(out: dict, root: str | Path, overwrite: bool = False) -> Path:
-    """Ghi ``results/<run_id>.json`` (từ chối ghi đè nếu thiếu ``overwrite``) và thêm một dòng ``results/log.csv``."""
     check_results_free(root, out["run_id"], overwrite)
     path = results_path(root, out["run_id"])
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -256,7 +199,7 @@ def main(argv: Sequence[str] | None = None) -> dict:
         read_semantic_ids(cache, encoder, n_codebook=cfg["n_codebook"], codebook_size=cfg["codebook_size"])
 
     sys.path.insert(0, args.repo)
-    sys.argv = [os.path.basename(sys.argv[0]) or "run_rpg.py"]  # giữ tên file checkpoint < 255 ký tự
+    sys.argv = [os.path.basename(sys.argv[0]) or "run_rpg.py"]
     if patch_torchvision_videoreader():
         print("[run_rpg] Đã vá torchvision.io.VideoReader")
     from genrec.pipeline import Pipeline

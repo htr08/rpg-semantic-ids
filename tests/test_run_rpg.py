@@ -1,4 +1,3 @@
-"""Unit test cho scripts/run_rpg.py, không cần torch hay code gốc (thay bằng module giả)."""
 import csv
 import json
 import sys
@@ -19,10 +18,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 ASINS = ["B001", "B002", "B003"]
 
 
-# --- Cấu hình ---
-
 def test_config_matches_rpg_main_yaml():
-    # Đối chiếu với file cấu hình đã ghi trong log cho main_s42-44, không lặp lại hằng số trong test.
     spec = yaml.safe_load((ROOT_DIR / "configs" / "rpg_main.yaml").read_text(encoding="utf-8"))
     cfg = R.build_config(R.parse_args(["--root", "/r"]))
     assert cfg["lr"] == spec["train"]["lr"]
@@ -46,12 +42,12 @@ def test_outputs_go_under_root():
 @pytest.mark.parametrize("argv, expected", [
     ([], "main_s42"),
     (["--seed", "43"], "main_s43"),
-    (["--sent_emb_model", "x/pq", "--seed", "43"], "pq_s43"),              # biến thể không đè main_s43
+    (["--sent_emb_model", "x/pq", "--seed", "43"], "pq_s43"),
     (["--checkpoint", "/r/ckpt/main_s42/a.pth"], "main_s42_salvage"),
     (["--checkpoint", "/r/ckpt/main_s42/a.pth", "--rankings-output", "/r/rankings.jsonl", "--seed", "43"],
-     "main_s42_rankings_s43"),                                             # seed giải mã khác seed train
+     "main_s42_rankings_s43"),
     (["--checkpoint", "/r/ckpt/main_s42/a.pth", "--rankings-output", "/r/rankings.jsonl"],
-     "main_s42_rankings"),                                                 # tên scripts.summarize_rpg_rankings đọc
+     "main_s42_rankings"),
     (["--checkpoint", "/r/ckpt/hyb_s44/a.pth", "--rankings_output", "/r/rankings.jsonl", "--seed", "44"],
      "hyb_s44_rankings"),
     (["--sent_emb_model", "x/pq", "--run_id", "custom"], "custom"),
@@ -66,8 +62,6 @@ def test_checkpoint_mode_sets_zero_steps():
     cfg = R.build_config(R.parse_args(["--checkpoint", "/r/ckpt/main_s42/a.pth"]))
     assert cfg["steps"] == 0
 
-
-# --- Vá VideoReader ---
 
 def fake_torchvision(monkeypatch, with_reader):
     tv, io = types.ModuleType("torchvision"), types.ModuleType("torchvision.io")
@@ -91,8 +85,6 @@ def test_patch_keeps_existing_videoreader(monkeypatch):
     assert io.VideoReader is object
 
 
-# --- Ghi kết quả ---
-
 def result(run_id="a"):
     return {"run_id": run_id, "seed": 42, "gpu_hours": 1.0, "best_epoch": 3, "best_val_ndcg10": 0.05,
             "test": {"recall@5": 0.1, "recall@10": 0.2, "ndcg@5": 0.3, "ndcg@10": 0.4}, "finished_at": "t"}
@@ -111,11 +103,9 @@ def test_write_results_refuses_to_overwrite(tmp_path):
     with pytest.raises(FileExistsError):
         R.write_results(result("a"), tmp_path)
     rows = list(csv.reader(open(tmp_path / "results" / "log.csv", encoding="utf-8")))
-    assert len(rows) == 2                                             # không thêm dòng trùng run_id
+    assert len(rows) == 2
     R.write_results(result("a"), tmp_path, overwrite=True)
 
-
-# --- main() với code gốc giả ---
 
 class FakePipeline:
     calls = []
@@ -160,7 +150,7 @@ def run(tmp_path, *extra):
 def test_main_calls_code_goc_with_short_argv(tmp_path, fake_code_goc):
     out = run(tmp_path)
     call = fake_code_goc.calls[0]
-    assert call["argv"] == ["run_rpg.py"]                              # tên checkpoint ngắn
+    assert call["argv"] == ["run_rpg.py"]
     assert call["model"] == "RPG" and call["dataset"] == "AmazonReviews2014"
     assert out["run_id"] == "main_s42" and out["checkpoint"] == "ckpt.pth"
     assert (tmp_path / "results" / "main_s42.json").exists()
@@ -170,7 +160,7 @@ def test_main_stops_before_training_if_run_id_taken(tmp_path, fake_code_goc):
     run(tmp_path)
     with pytest.raises(FileExistsError):
         run(tmp_path)
-    assert len(fake_code_goc.calls) == 1                               # lần hai không train
+    assert len(fake_code_goc.calls) == 1
 
 
 def test_main_adapter_mode_b(tmp_path, fake_code_goc):
@@ -189,8 +179,8 @@ def test_main_adapter_mode_a_takes_dim_from_sidecar(tmp_path, fake_code_goc):
 
 
 @pytest.mark.parametrize("extra, err", [
-    (["--sent_emb_model", "x/behav", "--sent_emb_dim", "512"], ValueError),     # khác dim trong sidecar
-    (["--sent_emb_model", "x/missing"], FileNotFoundError),                       # chưa ghi file adapter
+    (["--sent_emb_model", "x/behav", "--sent_emb_dim", "512"], ValueError),
+    (["--sent_emb_model", "x/missing"], FileNotFoundError),
 ])
 def test_main_rejects_bad_adapter_before_training(tmp_path, fake_code_goc, extra, err):
     proc = make_cache(tmp_path)
@@ -202,7 +192,7 @@ def test_main_rejects_bad_adapter_before_training(tmp_path, fake_code_goc, extra
 
 def test_main_mode_a_detects_wrong_size_without_sidecar(tmp_path, fake_code_goc):
     proc = make_cache(tmp_path)
-    np.ones((3, 6), dtype=np.float32).tofile(A.sent_emb_path(proc, "raw"))   # 18 số: reshape(-1, 3) vẫn chạy
+    np.ones((3, 6), dtype=np.float32).tofile(A.sent_emb_path(proc, "raw"))
     with pytest.raises(ValueError):
         run(tmp_path, "--sent_emb_model", "x/raw", "--sent_emb_dim", "3")
     run(tmp_path, "--sent_emb_model", "x/raw", "--sent_emb_dim", "6")
@@ -210,8 +200,8 @@ def test_main_mode_a_detects_wrong_size_without_sidecar(tmp_path, fake_code_goc)
 
 
 def test_main_checkpoint_mode_fills_best_epoch_from_source_run(tmp_path, fake_code_goc):
-    run(tmp_path)                                                       # tạo results/main_s42.json
-    fake_code_goc.best_epoch, fake_code_goc.best_val = None, None       # code gốc trả rỗng khi steps = 0
+    run(tmp_path)
+    fake_code_goc.best_epoch, fake_code_goc.best_val = None, None
     out = run(tmp_path, "--checkpoint", str(tmp_path / "ckpt" / "main_s42" / "a.pth"))
     assert out["run_id"] == "main_s42_salvage" and out["mode"] == "evaluate_only"
     assert out["source_run"] == "main_s42" and out["best_epoch"] == 7 and out["best_val_ndcg10"] == 0.05
@@ -301,11 +291,10 @@ def test_main_rejects_mismatched_history_length(tmp_path, monkeypatch, export_in
 
 
 def test_main_adapter_mode_b_with_24_codes(tmp_path, fake_code_goc):
-    # control 24 mã văn bản: file adapter mang chuỗi OPQ24,IVF1,PQ24x8, config truyền n_codebook = 24
     proc = make_cache(tmp_path)
     A.write_semantic_ids(np.zeros((3, 24), dtype=int), proc, "text24", n_codebook=24)
     assert A.sem_ids_path(proc, "text24", 24).name == "text24_OPQ24,IVF1,PQ24x8.sem_ids"
-    with pytest.raises(FileNotFoundError):                              # m mặc định 32: không thấy file
+    with pytest.raises(FileNotFoundError):
         run(tmp_path, "--sent_emb_model", "x/text24")
     out = run(tmp_path, "--sent_emb_model", "x/text24", "--n_codebook", "24")
     assert out["run_id"] == "text24_s42" and fake_code_goc.calls[0]["cfg"]["n_codebook"] == 24
@@ -317,8 +306,6 @@ def test_main_rejects_non_default_codebook_without_adapter(tmp_path, fake_code_g
     assert fake_code_goc.calls == []
 
 
-# --- Review PR #21 (A): tên run mặc định, bí danh cờ, ID 24 mã, thiết bị CUDA ---
-
 def write_source_result(root, run, seed):
     path = R.results_path(root, run)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -326,9 +313,9 @@ def write_source_result(root, run, seed):
 
 
 @pytest.mark.parametrize("source_seed, seed, expected", [
-    (43, 43, "custom_rankings"),            # seed lấy từ results/<run gốc>.json, không cần hậu tố _s<seed>
+    (43, 43, "custom_rankings"),
     (43, 42, "custom_rankings_s42"),
-    (None, 42, "custom_rankings_s42"),      # không biết seed train: giữ seed trong tên
+    (None, 42, "custom_rankings_s42"),
 ])
 def test_default_export_run_id_uses_seed_of_source_run(tmp_path, source_seed, seed, expected):
     if source_seed is not None:
@@ -345,7 +332,6 @@ def test_default_export_run_id_matches_summary_script():
             seed = run.rsplit("_s", 1)[1]
             args = R.parse_args(["--root", "/r", "--checkpoint", f"/r/ckpt/{run}/a.pth",
                                  "--rankings-output", "/r/x.jsonl", "--seed", seed])
-            # report_run đọc results/<run>_rankings.json
             assert R.default_run_id(args) == f"{run}_rankings"
 
 
@@ -384,7 +370,7 @@ def test_main_exports_rankings_for_24_code_ids(tmp_path, monkeypatch, fake_code_
 
 def test_main_export_on_cuda_keeps_gpu_hours_and_device_name(tmp_path, monkeypatch, fake_code_goc, export_inputs):
     monkeypatch.setattr(fake_code_goc, "__init__", _cuda_init(fake_code_goc.__init__))
-    clock = iter([0.0])  # lần gọi đầu là t0, các lần sau sau 1,5 giờ
+    clock = iter([0.0])
     monkeypatch.setattr(R, "time", types.SimpleNamespace(time=lambda: next(clock, 5400.0), strftime=time.strftime))
     output = tmp_path / "rankings.jsonl"
     fake_export(monkeypatch, output, device_name="Fake GPU")

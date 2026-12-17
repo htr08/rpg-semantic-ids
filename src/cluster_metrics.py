@@ -1,38 +1,3 @@
-"""Đánh giá semantic ID như một phép phân cụm: purity, NMI theo danh mục lá và thương hiệu, tỉ lệ va chạm ID, entropy codebook.
-
-Dùng cho RQ1: semantic ID "càng ngữ nghĩa" (item cùng danh mục, cùng thương hiệu có mã giống nhau) thì RPG có
-gợi ý tốt hơn không. Mọi mảng ID theo quy ước của nhóm: hàng i ↔ item_id i + 1, mã thô 0..codebook_size-1.
-
-Ba nhóm độ đo cho mỗi loại nhãn (danh mục lá, danh mục cấp 3, thương hiệu):
-
-- **Từng vị trí:** coi mã ở codebook j là nhãn cụm (256 cụm), tính purity, NMI và AMI, rồi lấy trung bình 32 vị trí.
-  Với 256 cụm và hàng trăm nhãn, purity và NMI cao ngay cả khi mã gán ngẫu nhiên (biến thể ngẫu nhiên của RQ1,
-  26/11: NMI trung bình 32 vị trí 0,215 với danh mục lá, 0,485 với thương hiệu; xem ``reports/rq1/``).
-  AMI trừ phần trùng hợp ngẫu nhiên nên ID ngẫu nhiên cho
-  AMI quanh 0; dùng AMI (và độ thuần láng giềng) làm số chính, purity/NMI chỉ để đối chiếu với kế hoạch.
-- **Toàn ID:** coi cả 32 mã là một cụm. Gần như mỗi item có ID riêng nên purity toàn ID luôn gần 1 và NMI cao
-  (kể cả ID ngẫu nhiên); AMI toàn ID quanh 0. Giữ lại vì kế hoạch yêu cầu, nhưng không dùng để so sánh.
-- **Độ thuần láng giềng @k:** với mỗi item, lấy k item có nhiều vị trí trùng mã nhất (hòa thì chọn ngẫu nhiên
-  có seed), đếm tỉ lệ láng giềng cùng nhãn. Đây là cách đo "toàn ID" có ý nghĩa, vì RPG dựng đồ thị giải mã
-  từ độ giống giữa các token. Mốc ngẫu nhiên: xác suất hai item bất kỳ cùng nhãn.
-
-Quy tắc nhãn (đề xuất cho câu hỏi mở G4 trong project charter, 25/11):
-
-- **Đường danh mục chính:** đường đầu tiên trong ``metadata.categories`` bắt đầu bằng ``Beauty``; nếu không có
-  thì lấy đường đầu tiên. Nhãn được giải mã HTML và bỏ khoảng trắng hai đầu.
-- **Danh mục lá:** phần tử cuối của đường chính. **Cấp 3:** phần tử thứ 3 (``Beauty > Makeup > Nails``);
-  đường ngắn hơn thì lấy phần tử cuối.
-- **Thương hiệu:** giống ``src.patterns.load_item_metadata``: rỗng hoặc ``Unknown`` là thiếu.
-- Item thiếu nhãn bị loại khỏi phép tính của loại nhãn đó (không gộp thành một nhãn "thiếu" chung).
-
-Ví dụ::
-
-    python -m src.cluster_metrics --items data/processed/items.jsonl \\
-        --ids opq=semantic_ids_opq.npy pq=semantic_ids_pq.npy rq=semantic_ids_rq.npy random=semantic_ids_random.npy \\
-        --out-dir reports
-
-Phụ trách: A (RQ1).
-"""
 from __future__ import annotations
 
 import argparse
@@ -52,8 +17,6 @@ CODEBOOK_SIZE = 256
 K_NEIGHBORS = 10
 
 
-# --- Nhãn từ items.jsonl ---
-
 def _clean(label) -> str | None:
     if not isinstance(label, str):
         return None
@@ -62,7 +25,6 @@ def _clean(label) -> str | None:
 
 
 def primary_category_path(paths, prefer: str = PREFERRED_ROOT) -> tuple[str, ...] | None:
-    """Đường danh mục chính: đường đầu tiên bắt đầu bằng ``prefer``, nếu không có thì đường đầu tiên hợp lệ."""
     clean = []
     for path in paths or []:
         if isinstance(path, (list, tuple)):
@@ -78,7 +40,6 @@ def primary_category_path(paths, prefer: str = PREFERRED_ROOT) -> tuple[str, ...
 
 
 def category_labels(paths, prefer: str = PREFERRED_ROOT) -> tuple[str | None, str | None]:
-    """(danh mục lá, danh mục cấp 3) theo quy tắc ở đầu module."""
     path = primary_category_path(paths, prefer)
     if path is None:
         return None, None
@@ -91,11 +52,6 @@ def brand_label(brand) -> str | None:
 
 
 def load_item_labels(items_path: str | Path, prefer: str = PREFERRED_ROOT) -> tuple[dict, dict]:
-    """Đọc ``items.jsonl`` của B. Trả về (nhãn, thống kê).
-
-    ``nhãn[loại]`` là list dài N, phần tử i là nhãn của item_id i + 1 (None nếu thiếu).
-    Báo lỗi nếu item_id không liên tục 1..N.
-    """
     rows = []
     with open(items_path, encoding="utf-8") as stream:
         for line in stream:
@@ -126,8 +82,6 @@ def load_item_labels(items_path: str | Path, prefer: str = PREFERRED_ROOT) -> tu
     return labels, stats
 
 
-# --- Độ đo cơ bản ---
-
 def _labeled(labels, clusters):
     labels = np.asarray(labels, dtype=object)
     clusters = np.asarray(clusters)
@@ -138,7 +92,6 @@ def _labeled(labels, clusters):
 
 
 def purity(labels, clusters) -> float:
-    """Tổng (số item của nhãn chiếm đa số trong mỗi cụm) / số item có nhãn. Item thiếu nhãn bị bỏ qua."""
     lab, clu = _labeled(labels, clusters)
     if len(lab) == 0:
         return float("nan")
@@ -149,7 +102,6 @@ def purity(labels, clusters) -> float:
 
 
 def nmi(labels, clusters) -> float:
-    """NMI (chuẩn hóa trung bình cộng, như scikit-learn mặc định). Item thiếu nhãn bị bỏ qua."""
     from sklearn.metrics import normalized_mutual_info_score
 
     lab, clu = _labeled(labels, clusters)
@@ -159,7 +111,6 @@ def nmi(labels, clusters) -> float:
 
 
 def ami(labels, clusters) -> float:
-    """Adjusted mutual information: NMI đã trừ kỳ vọng khi gán cụm ngẫu nhiên (0 = như ngẫu nhiên, 1 = khớp hoàn toàn)."""
     from sklearn.metrics import adjusted_mutual_info_score
 
     lab, clu = _labeled(labels, clusters)
@@ -169,7 +120,6 @@ def ami(labels, clusters) -> float:
 
 
 def codebook_entropy(ids, codebook_size: int = CODEBOOK_SIZE) -> np.ndarray:
-    """Entropy chuẩn hóa của phân bố mã ở từng vị trí: H / log2(codebook_size), trong [0, 1]."""
     arr = np.asarray(ids)
     out = np.empty(arr.shape[1])
     for j in range(arr.shape[1]):
@@ -180,24 +130,16 @@ def codebook_entropy(ids, codebook_size: int = CODEBOOK_SIZE) -> np.ndarray:
 
 
 def collision_rate(ids) -> float:
-    """Tỉ lệ item có ID (cả 32 mã) trùng với ít nhất một item khác."""
     _, inverse, counts = np.unique(np.asarray(ids), axis=0, return_inverse=True, return_counts=True)
     return float((counts[inverse.ravel()] > 1).mean())
 
 
 def full_id_clusters(ids) -> np.ndarray:
-    """Chỉ số cụm khi coi cả ID là một cụm (item trùng ID hoàn toàn chung một cụm)."""
     _, inverse = np.unique(np.asarray(ids), axis=0, return_inverse=True)
     return inverse.ravel()
 
 
-# --- Láng giềng theo số vị trí trùng mã ---
-
 def nearest_by_shared_codes(ids, k: int = K_NEIGHBORS, seed: int = 0, chunk: int = 512) -> np.ndarray:
-    """(N, k) chỉ số k item có nhiều vị trí trùng mã nhất với mỗi item (không tính chính nó).
-
-    Hòa số mã trùng thì chọn ngẫu nhiên theo ``seed`` (cộng nhiễu trong [0, 1) vào số nguyên).
-    """
     arr = np.asarray(ids)
     n = arr.shape[0]
     if not 1 <= k < n:
@@ -218,7 +160,6 @@ def nearest_by_shared_codes(ids, k: int = K_NEIGHBORS, seed: int = 0, chunk: int
 
 
 def neighbor_purity(neighbors, labels) -> float:
-    """Trung bình tỉ lệ láng giềng cùng nhãn, chỉ tính item có nhãn và láng giềng có nhãn."""
     lab = np.asarray(labels, dtype=object)
     scores = []
     for i, nb in enumerate(np.asarray(neighbors)):
@@ -231,17 +172,13 @@ def neighbor_purity(neighbors, labels) -> float:
 
 
 def chance_neighbor_purity(labels) -> float:
-    """Mốc ngẫu nhiên: xác suất hai item khác nhau (cùng có nhãn) có chung nhãn = Σ n_c(n_c − 1) / (n(n − 1))."""
     counts = np.array(list(Counter(x for x in labels if x is not None).values()), dtype=float)
     n = counts.sum()
     return float((counts * (counts - 1)).sum() / (n * (n - 1))) if n > 1 else float("nan")
 
 
-# --- Tổng hợp ---
-
 def evaluate(ids, labels: dict, k: int = K_NEIGHBORS, codebook_size: int = CODEBOOK_SIZE,
              seed: int = 0) -> tuple[dict, list[dict]]:
-    """Trả về (một dòng tóm tắt, danh sách dòng theo từng vị trí codebook)."""
     arr = np.asarray(ids)
     for t, lab in labels.items():
         if len(lab) != arr.shape[0]:
@@ -282,7 +219,6 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 
 
 def _utf8_stdout() -> None:
-    """In được tiếng Việt cả trên console Windows (cp1252/cp437); bỏ qua nếu luồng không đổi được mã hóa."""
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError, OSError):
@@ -291,7 +227,7 @@ def _utf8_stdout() -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     _utf8_stdout()
-    parser = argparse.ArgumentParser(prog="python -m src.cluster_metrics", description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m src.cluster_metrics", description='Đánh giá semantic ID như một phép phân cụm: purity, NMI theo danh mục lá và thương hiệu, tỉ lệ va chạm ID, entropy codebook.')
     parser.add_argument("--items", required=True, help="data/processed/items.jsonl của pipeline B")
     parser.add_argument("--ids", nargs="+", required=True, metavar="TÊN=FILE.npy",
                         help="mỗi biến thể một cặp tên=đường dẫn, mảng (N, 32) theo item_id")
