@@ -1,11 +1,3 @@
-"""Điểm vào tạo semantic ID (tự viết): chuyển tiếp tới module trong ``src/``.
-
-- ``pq``, ``opq``, ``rq``, ``random`` (RQ1): ``src/tokenizer.py``.
-- ``trial`` (thử nhanh, tạo ID lai ``hyb``), ``control`` (thí nghiệm kiểm soát), ``compare`` (so biến thể trên bảng run):
-  ``src/behavior_ids.py``.
-
-Ví dụ: ``python scripts/build_semantic_ids.py pq --help``; lệnh đầy đủ ở README, mục "Tạo semantic ID".
-"""
 import sys
 from pathlib import Path
 

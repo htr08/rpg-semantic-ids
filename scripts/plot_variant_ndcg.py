@@ -1,10 +1,3 @@
-"""Tự viết (A): vẽ NDCG@10 trên test của 5 bộ ID (OPQ, PQ, text24, hybshuf, hyb), mỗi bộ 3 seed.
-
-Đọc reports/rq1/rq1_runs.csv, ghi reports/figures/hyb_variants_ndcg10.png (Hình 5.3 của báo cáo).
-Mỗi điểm là một seed; vạch ngang là trung bình, thanh lỗi là ± 1 độ lệch chuẩn mẫu (n = 3).
-
-    python scripts/plot_variant_ndcg.py [--runs-csv ...] [--out ...]
-"""
 from __future__ import annotations
 
 import argparse
@@ -69,7 +62,7 @@ def plot(vals: dict[str, np.ndarray], out: Path) -> None:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description='Tự viết (A): vẽ NDCG@10 trên test của 5 bộ ID (OPQ, PQ, text24, hybshuf, hyb), mỗi bộ 3 seed.')
     p.add_argument("--runs-csv", type=Path, default=ROOT / "reports" / "rq1" / "rq1_runs.csv")
     p.add_argument("--out", type=Path, default=ROOT / "reports" / "figures" / "hyb_variants_ndcg10.png")
     a = p.parse_args(argv)

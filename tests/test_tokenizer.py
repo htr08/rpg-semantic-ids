@@ -1,8 +1,3 @@
-"""Unit test cho src/tokenizer.py (PQ, OPQ kiểm tra, RQ, token ngẫu nhiên).
-
-Không có faiss thì test PQ/OPQ bằng FAISS tự bỏ qua, RQ dùng backend sklearn. CI (requirements-ci.txt) và Kaggle/Colab
-có faiss nên mọi test đều chạy; notebook còn kiểm tra ``opq_ids`` tái tạo đúng semantic ID của code gốc trên dữ liệu thật.
-"""
 import json
 
 import numpy as np
@@ -23,10 +18,7 @@ def make_cache(tmp_path, seqs, n_items):
     return proc
 
 
-# --- Mặt nạ item train ---
-
 def test_train_mask_drops_last_two_items_like_code_goc(tmp_path):
-    # train = chuỗi bỏ 2 item cuối (genrec/dataset.py dòng 124)
     proc = make_cache(tmp_path, {"u1": [1, 2, 3, 4], "u2": [2, 5, 6]}, n_items=6)
     np.testing.assert_array_equal(T.train_item_mask(proc), [True, True, False, False, False, False])
 
@@ -44,8 +36,6 @@ def test_load_embeddings_checks_size(tmp_path):
         T.load_embeddings(proc, "e", 5)
 
 
-# --- PCA ---
-
 def test_pca_whiten_shape_and_unit_variance():
     x = np.random.default_rng(0).normal(size=(200, 20)) @ np.random.default_rng(1).normal(size=(20, 20))
     z = T.pca_whiten(x, n_components=8)
@@ -55,7 +45,6 @@ def test_pca_whiten_shape_and_unit_variance():
 
 
 def test_pca_is_reproducible_with_seed_even_with_randomized_solver():
-    # 540 x 96 -> 8: scikit-learn chọn solver randomized; không có random_state thì mỗi lần ra khác nhau
     x = np.random.default_rng(0).normal(size=(540, 96))
     np.testing.assert_array_equal(T.pca_whiten(x, 8, seed=42), T.pca_whiten(x, 8, seed=42))
 
@@ -65,11 +54,9 @@ def test_pca_whiten_rejects_too_few_columns():
         T.pca_whiten(np.ones((10, 4)), n_components=8)
 
 
-# --- PQ / OPQ bằng FAISS ---
-
 def test_faiss_factory_strings():
-    assert T.faiss_factory() == "IVF1,PQ32x8"                          # PQ: bỏ phần OPQ32,
-    assert T.faiss_factory(rotation=True) == "OPQ32,IVF1,PQ32x8"       # đúng chuỗi của code gốc
+    assert T.faiss_factory() == "IVF1,PQ32x8"
+    assert T.faiss_factory(rotation=True) == "OPQ32,IVF1,PQ32x8"
     assert T.faiss_factory(4, 16) == "IVF1,PQ4x4"
     with pytest.raises(ValueError):
         T.faiss_factory(4, 100)
@@ -96,7 +83,7 @@ def test_pq_and_opq_differ_only_by_rotation_and_both_cover_codes():
     x = blobs()
     pq = T.pq_ids(x, n_codebook=4, codebook_size=16, threads=1)
     opq = T.opq_ids(x, n_codebook=4, codebook_size=16, threads=1)
-    assert not np.array_equal(pq, opq)                                  # phép xoay làm đổi mã
+    assert not np.array_equal(pq, opq)
     assert min(len(np.unique(pq[:, j])) for j in range(4)) > 8
 
 
@@ -108,10 +95,7 @@ def test_faiss_quantize_assigns_codes_to_rows_outside_train_mask():
     assert ids.shape == (600, 4)
 
 
-# --- RQ ---
-
 def coarse_fine(n_per=40, seed=0):
-    """2 nhóm thô cách nhau 20 đơn vị, mỗi nhóm 2 nhóm con cách nhau 2 đơn vị (3 chiều)."""
     rng = np.random.default_rng(seed)
     coarse = np.repeat([0, 1, 0, 1], n_per)
     fine = np.repeat([0, 0, 1, 1], n_per)
@@ -129,7 +113,7 @@ def test_rq_defaults_follow_faiss_defaults():
 
 def test_rq_shape_dtype_range_and_any_dim():
     x, _, _ = coarse_fine()
-    ids = T.rq_ids(x, n_codebook=4, codebook_size=2, backend="sklearn")   # 3 chiều, không cần chia hết cho 4
+    ids = T.rq_ids(x, n_codebook=4, codebook_size=2, backend="sklearn")
     assert ids.shape == (160, 4) and ids.dtype == np.int16
     assert ids.min() >= 0 and ids.max() < 2
 
@@ -137,8 +121,8 @@ def test_rq_shape_dtype_range_and_any_dim():
 def test_rq_first_level_is_coarse_and_second_level_is_fine():
     x, coarse, fine = coarse_fine()
     ids = T.rq_ids(x, n_codebook=2, codebook_size=2, backend="sklearn")
-    assert len(set(zip(coarse.tolist(), ids[:, 0].tolist()))) == 2      # tầng 1 tách đúng 2 nhóm thô
-    assert len(set(zip(fine.tolist(), ids[:, 1].tolist()))) == 2        # tầng 2 tách nhóm con trên phần dư
+    assert len(set(zip(coarse.tolist(), ids[:, 0].tolist()))) == 2
+    assert len(set(zip(fine.tolist(), ids[:, 1].tolist()))) == 2
 
 
 def test_rq_residual_energy_decreases():
@@ -177,9 +161,9 @@ def test_rq_with_faiss_backend():
 
 
 @pytest.mark.parametrize("kwargs", [
-    dict(x=np.ones(90), n_codebook=1, codebook_size=4),                                  # mảng 1 chiều
+    dict(x=np.ones(90), n_codebook=1, codebook_size=4),
     dict(x=np.ones((10, 2)), n_codebook=2, codebook_size=4, train_mask=np.r_[np.ones(3, bool), np.zeros(7, bool)]),
-    dict(x=np.ones((90, 4)), n_codebook=4, codebook_size=3, train_mask=np.ones(10, bool)),  # mặt nạ sai độ dài
+    dict(x=np.ones((90, 4)), n_codebook=4, codebook_size=3, train_mask=np.ones(10, bool)),
     dict(x=np.ones((90, 4)), n_codebook=4, codebook_size=3, backend="gpu"),
 ])
 def test_rq_rejects_invalid_input(kwargs):
@@ -197,8 +181,6 @@ def test_rq_output_loads_through_adapter(tmp_path):
     np.testing.assert_array_equal(A.read_semantic_ids(proc, "rq", n_codebook=4, codebook_size=2), ids)
 
 
-# --- Token ngẫu nhiên ---
-
 def test_permuted_ids_keep_code_usage_of_each_codebook():
     ids = np.random.default_rng(0).integers(0, 256, size=(500, 32))
     out = T.permuted_ids(ids, seed=1)
@@ -208,7 +190,6 @@ def test_permuted_ids_keep_code_usage_of_each_codebook():
 
 
 def test_permuted_ids_shuffle_each_column_independently():
-    # Nếu chỉ xáo nguyên hàng, mọi ID mới vẫn là một ID cũ (100%); hoán vị độc lập theo cột thì gần như không.
     ids = np.random.default_rng(0).integers(0, 256, size=(500, 32))
     out = T.permuted_ids(ids, seed=1)
     old_rows = {tuple(r) for r in ids.tolist()}
@@ -217,7 +198,7 @@ def test_permuted_ids_shuffle_each_column_independently():
 
 def test_permuted_ids_remove_collisions():
     ids = np.zeros((6, 3), dtype=int)
-    ids[:, 0] = np.arange(6) % 3                                   # đầu vào có ID trùng
+    ids[:, 0] = np.arange(6) % 3
     ids[:, 1] = np.arange(6) % 2
     ids[:, 2] = [0, 0, 1, 1, 2, 2]
     out = T.permuted_ids(ids, seed=0)
@@ -241,10 +222,7 @@ def test_summary():
                  "codebook_size": 4, "n_colliding_items": 2}
 
 
-# --- CLI ---
-
 def cli_cache(tmp_path, n=60, n_out=6):
-    """Cache giả: n item, trong đó n_out item chỉ ở 2 vị trí cuối của chuỗi (không thuộc phần train)."""
     rng = np.random.default_rng(0)
     train_part = list(range(1, n - n_out + 1))
     seqs = {"all": train_part + [n - n_out + 1, n - n_out + 2]}
@@ -262,15 +240,15 @@ def test_cli_rq_uses_train_mask_and_is_reproducible(tmp_path, capsys):
     out1, out2 = tmp_path / "rq1.npy", tmp_path / "rq2.npy"
     assert T.main(["rq", "--processed-dir", str(proc), "--out", str(out1), *small]) == 0
     printed = capsys.readouterr().out
-    assert f"item dùng để học tâm cụm: {n - n_out} / {n}" in printed      # mặt nạ train được dùng thật
+    assert f"item dùng để học tâm cụm: {n - n_out} / {n}" in printed
     assert T.main(["rq", "--processed-dir", str(proc), "--out", str(out2), *small]) == 0
-    np.testing.assert_array_equal(np.load(out1), np.load(out2))           # cùng seed -> cùng ID
+    np.testing.assert_array_equal(np.load(out1), np.load(out2))
 
 
 def test_cli_random_preserves_source_code_usage(tmp_path):
     n = 60
     proc = cli_cache(tmp_path, n)
-    src = np.random.default_rng(1).integers(0, 16, size=(n, 4))       # 16^4 tổ hợp: đủ chỗ cho 60 ID không trùng
+    src = np.random.default_rng(1).integers(0, 16, size=(n, 4))
     A.write_semantic_ids(src, proc, "src", n_codebook=4, codebook_size=16)
     out = tmp_path / "random.npy"
     assert T.main(["random", "--processed-dir", str(proc), "--out", str(out), "--source-name", "src",
@@ -292,7 +270,6 @@ def test_cli_pq_with_faiss(tmp_path, capsys):
 
 
 def test_cli_prints_vietnamese_on_non_utf8_console(tmp_path, monkeypatch):
-    # Console Windows mặc định cp1252: trước đây "Đã ghi …" gây UnicodeEncodeError và mã thoát 1.
     import io
     import sys
 

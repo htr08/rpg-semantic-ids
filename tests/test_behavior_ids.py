@@ -1,5 +1,3 @@
-"""Unit test cho src/behavior_ids.py. Test cần faiss thật tự bỏ qua khi không có faiss; CI cài faiss theo
-requirements-ci.txt nên chạy đủ. Các test khác dùng quantizer giả."""
 import io
 import json
 import math
@@ -24,8 +22,6 @@ def make_cache(tmp_path, seqs, n_items):
     return proc
 
 
-# --- ghép ---
-
 def test_combine_inner_product_is_weighted_cosine():
     rng = np.random.default_rng(0)
     text, cooc = rng.normal(size=(5, 6)), rng.normal(size=(5, 3))
@@ -39,7 +35,7 @@ def test_combine_alpha_zero_and_zero_rows():
     text = np.array([[3.0, 4.0], [1.0, 0.0]])
     np.testing.assert_allclose(B.combine(text, np.ones((2, 2)), 0.0), [[0.6, 0.8], [1.0, 0.0]], atol=1e-6)
     z = B.combine(text, np.array([[0.0, 0.0], [2.0, 0.0]]), 0.5)
-    np.testing.assert_allclose(z[0], [0.6 * math.sqrt(0.5), 0.8 * math.sqrt(0.5), 0, 0], atol=1e-6)  # item ngoài train
+    np.testing.assert_allclose(z[0], [0.6 * math.sqrt(0.5), 0.8 * math.sqrt(0.5), 0, 0], atol=1e-6)
     with pytest.raises(ValueError):
         B.combine(text, np.ones((2, 2)), 1.5)
     with pytest.raises(ValueError):
@@ -56,19 +52,14 @@ def test_load_cooc_checks_shape_and_finite(tmp_path):
         B.load_cooc(tmp_path / "bad.npy", 1)
 
 
-# --- chuỗi, cặp, độ phổ biến ---
-
 def test_train_pairs_and_popularity_use_only_train_part(tmp_path):
     proc = make_cache(tmp_path, {"u1": [1, 2, 3, 4, 5], "u2": [2, 2, 6, 1], "u3": [3, 4]}, n_items=6)
     seqs, n = B.train_sequences(proc)
     assert n == 6 and seqs[0] == [0, 1, 2, 3, 4]
     pairs = B.consecutive_train_pairs(seqs)
-    # u1 train = [1,2,3] -> (1,2),(2,3); u2 train = [2,2] -> cặp trùng item bị bỏ; u3 không đủ dài
     np.testing.assert_array_equal(pairs, [[0, 1], [1, 2]])
     np.testing.assert_array_equal(B.train_popularity(seqs, n), [1, 3, 1, 0, 0, 0])
 
-
-# --- kiểm tra thứ tự ---
 
 def test_order_check_passes_aligned_and_fails_shuffled():
     rng = np.random.default_rng(0)
@@ -86,8 +77,6 @@ def test_order_check_passes_aligned_and_fails_shuffled():
 
 
 def test_order_check_ignores_zero_rows_in_random_pairs():
-    # 30% hàng 0 (ngoài train), vector dương nên cặp ngẫu nhiên giữa hàng khác 0 có cosine cao; cặp "mua liền nhau"
-    # lấy ngẫu nhiên nên không có tín hiệu: phải KHÔNG đạt (trước đây hàng 0 kéo thấp mức ngẫu nhiên nên vẫn đạt)
     rng = np.random.default_rng(0)
     n = 1000
     cooc = np.abs(rng.normal(size=(n, 8))) + 1.0
@@ -101,12 +90,10 @@ def test_order_check_ignores_zero_rows_in_random_pairs():
     assert abs(out["cos_consecutive_pairs"] - out["cos_random_pairs"]) < 0.01
 
 
-# --- độ đo hành vi ---
-
 def test_pair_shared_codes_against_random():
     ids = np.zeros((100, 4), dtype=int)
-    ids[:, 1:] = np.arange(100)[:, None] * np.array([1, 7, 13])         # 3 vị trí riêng cho từng item
-    ids[:, 0] = np.arange(100) // 2                                     # cặp (2k, 2k+1) chung vị trí 0
+    ids[:, 1:] = np.arange(100)[:, None] * np.array([1, 7, 13])
+    ids[:, 0] = np.arange(100) // 2
     pairs = np.array([[2 * k, 2 * k + 1] for k in range(50)])
     out = B.pair_shared_codes(ids, pairs, n_random=5000)
     assert out["pair_shared_mean"] == 1.0 and out["pair_any_shared"] == 1.0
@@ -114,7 +101,6 @@ def test_pair_shared_codes_against_random():
 
 
 def test_proxy_finds_target_sharing_codes_with_last_item():
-    # 200 item; item 2k và 2k+1 có ID giống hệt nhau trừ vị trí cuối; user mua 2k rồi 2k+1 (đích validation)
     n = 200
     ids = np.stack([np.arange(n) // 2, np.arange(n) // 2, np.arange(n)], axis=1)
     seqs = [[(2 * k + 10) % n, 2 * k, 2 * k + 1, (2 * k + 20) % n] for k in range(n // 2)]
@@ -126,13 +112,11 @@ def test_proxy_finds_target_sharing_codes_with_last_item():
 
 
 def test_proxy_breaks_ties_by_popularity():
-    ids = np.zeros((5, 2), dtype=int)                                   # mọi item cùng ID: chỉ còn độ phổ biến
+    ids = np.zeros((5, 2), dtype=int)
     seqs = [[0, 0, 3, 4]]
     assert B.last_item_overlap_proxy(ids, seqs, np.array([0, 0, 0, 9, 0]), k=1)["proxy_recall@1"] == 1.0
     assert B.last_item_overlap_proxy(ids, seqs, np.array([0, 9, 0, 1, 0]), k=1)["proxy_recall@1"] == 0.0
 
-
-# --- thử nhanh đầu cuối với quantizer giả ---
 
 def fake_quantize(z, mask):
     return T.rq_ids(z, n_codebook=4, codebook_size=4, train_mask=mask, backend="sklearn")
@@ -172,10 +156,7 @@ def test_run_trial_rows_files_and_recommendation(tmp_path):
         assert key in rows[1]
 
 
-# --- dữ liệu có tín hiệu hành vi xác định: item 2k và 2k+1 luôn mua liền nhau, văn bản không chứa thông tin cặp ---
-
 def fake_pq(z, mask, *args, n_codebook=4, codebook_size=16, train_mask=None, threads=None, **kw):
-    """PQ giả cho CI (không có faiss): k-means riêng trên từng khối chiều liền nhau."""
     from sklearn.cluster import KMeans
     z = np.asarray(z)
     mask = np.ones(len(z), bool) if mask is None else np.asarray(mask, bool)
@@ -186,7 +167,6 @@ def fake_pq(z, mask, *args, n_codebook=4, codebook_size=16, train_mask=None, thr
 
 def pair_setup(tmp_path, n=80):
     rng = np.random.default_rng(1)
-    # lịch sử train [x, 2k+1, 2k]; truy vấn validation 2k, đích 2k+1
     seqs = {f"u{k}": [int(rng.integers(1, n + 1)), 2 * k + 2, 2 * k + 1, 2 * k + 2, int(rng.integers(1, n + 1))]
             for k in range(n // 2)}
     proc = make_cache(tmp_path, seqs, n)
@@ -217,7 +197,7 @@ def test_run_trial_rejects_missing_baseline_before_building_ids(tmp_path):
     proc, text, cooc, labels, ref = pair_setup(tmp_path)
     with pytest.raises(ValueError, match="mốc"):
         B.run_trial(text, {"svd": cooc}, [0.5], proc, labels, tmp_path / "o", quantize=fake_quantize, pca_dim=8)
-    assert not (tmp_path / "o").exists()                                     # chưa tạo gì
+    assert not (tmp_path / "o").exists()
     assert B.trial_config_names("blend", ["svd"], [0.5]) == ["svd_a50"]
     assert B.trial_config_names("split", ["svd"], behavior_codes=[8], extra_names=["pq"]) == ["pq", "svd_b8"]
 
@@ -240,7 +220,7 @@ def test_recommend_rules():
             dict(base, config="svd_a50", cooc="svd", alpha=0.5, **{"proxy_ndcg@10": 0.020, "leaf_neighbor_purity@10": 0.10}),
             dict(base, config="opq_goc", cooc="có sẵn", alpha="", **{"proxy_ndcg@10": 0.05})]
     rec = B.recommend(rows)
-    assert rec["config"] == "svd_a25" and rec["proxy_gain"] == pytest.approx(0.3)   # svd_a50 mất ngữ nghĩa, bị loại
+    assert rec["config"] == "svd_a25" and rec["proxy_gain"] == pytest.approx(0.3)
     worse = [base, dict(base, config="svd_a25", cooc="svd", alpha=0.25, **{"proxy_ndcg@10": 0.009})]
     assert B.recommend(worse)["config"] is None
     with pytest.raises(ValueError):
@@ -260,20 +240,18 @@ def test_behavior_ids_with_real_opq():
 def test_cli_stops_when_order_check_fails(tmp_path, capsys):
     proc, text, cooc, _ = trial_setup(tmp_path)
     text.tofile(proc / "sentence-t5-base.sent_emb")
-    np.save(tmp_path / "bad.npy", np.roll(cooc, 7, axis=0))                         # lệch thứ tự hàng
+    np.save(tmp_path / "bad.npy", np.roll(cooc, 7, axis=0))
     code = B.main(["trial", "--processed-dir", str(proc), "--items", str(tmp_path / "items.jsonl"),
                    "--cooc", f"svd={tmp_path / 'bad.npy'}", "--out-dir", str(tmp_path / "out"), "--emb-dim", "32", "--pca-dim", "8"])
     assert code == 2 and "DỪNG" in capsys.readouterr().out
     assert json.loads((tmp_path / "out" / "order_check.json").read_text(encoding="utf-8"))["svd"]["passed"] is False
 
 
-# --- chia codebook (mode split) ---
-
 def test_split_features_puts_behaviour_in_last_dims():
     rng = np.random.default_rng(0)
     text = rng.normal(size=(300, 40))
     cooc = rng.normal(size=(300, 12))
-    z = B.split_features(text, cooc, 2, n_codebook=8, pca_dim=16)          # 16/8 = 2 chiều mỗi mã; 2 mã -> 4 chiều
+    z = B.split_features(text, cooc, 2, n_codebook=8, pca_dim=16)
     assert z.shape == (300, 16)
     np.testing.assert_allclose(z[:, :12], T.pca_whiten(text, 12), atol=1e-4)
     cooc_l2 = cooc / np.linalg.norm(cooc, axis=1, keepdims=True)
@@ -292,7 +270,7 @@ def test_split_ids_with_real_pq_keeps_text_codes_independent_of_behaviour():
     kw = dict(n_codebook=8, codebook_size=16, pca_dim=16, threads=1)
     a = B.split_ids(text, c1, 2, np.ones(600, bool), **kw)
     b = B.split_ids(text, c2, 2, np.ones(600, bool), **kw)
-    np.testing.assert_array_equal(a[:, :6], b[:, :6])                       # 6 mã văn bản không đổi theo hành vi
+    np.testing.assert_array_equal(a[:, :6], b[:, :6])
     assert not np.array_equal(a[:, 6:], b[:, 6:])
 
 
@@ -341,18 +319,15 @@ def test_cli_split_requires_reference(tmp_path):
                 "--pca-dim", "8"])
 
 
-# --- thí nghiệm kiểm soát: xáo khối hành vi ---
-
 def test_shuffle_block_moves_only_behaviour_block():
     rng = np.random.default_rng(0)
     ids = rng.integers(0, 256, size=(500, 32))
     out = B.shuffle_block(ids, 8, seed=42)
-    np.testing.assert_array_equal(out[:, :24], ids[:, :24])                    # 24 mã văn bản giữ nguyên
+    np.testing.assert_array_equal(out[:, :24], ids[:, :24])
     assert not np.array_equal(out[:, 24:], ids[:, 24:])
-    # cả khối 8 mã đi cùng nhau: tập các hàng của khối không đổi
     assert sorted(map(tuple, out[:, 24:])) == sorted(map(tuple, ids[:, 24:]))
     assert B._collisions(out) <= B._collisions(ids)
-    np.testing.assert_array_equal(B.shuffle_block(ids, 8, seed=42), out)       # tái lập theo seed
+    np.testing.assert_array_equal(B.shuffle_block(ids, 8, seed=42), out)
     with pytest.raises(ValueError):
         B.shuffle_block(ids, 32)
 
@@ -369,7 +344,6 @@ def test_cli_control_writes_ids_and_proxy_report(tmp_path):
     rep = json.loads((tmp_path / "control.json").read_text(encoding="utf-8"))
     assert rep["text_codes_unchanged"] and rep["collisions_control"] <= rep["collisions_source"]
     assert np.load(tmp_path / "shuf.npy").shape == (80, 4)
-    # khối hành vi mang tín hiệu cặp: xáo đi thì proxy giảm rõ
     assert rep["proxy_ndcg@10_source"] > rep["proxy_ndcg@10_control"] and rep["proxy_diff_control_vs_source"]["z"] < -2
 
 
@@ -436,4 +410,4 @@ def test_cli_control_drop_keeps_only_text_codes(tmp_path):
     np.testing.assert_array_equal(out, hyb[:, :2])
     rep = json.loads((tmp_path / "drop.json").read_text(encoding="utf-8"))
     assert rep["mode"] == "drop" and rep["n_codebook_out"] == 2 and "seed" not in rep
-    assert rep["proxy_ndcg@10_source"] > rep["proxy_ndcg@10_control"]      # bỏ khối hành vi: mất tín hiệu cặp
+    assert rep["proxy_ndcg@10_source"] > rep["proxy_ndcg@10_control"]

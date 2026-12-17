@@ -1,4 +1,3 @@
-"""Unit test cho src/cluster_metrics.py, phần lớn là ví dụ nhỏ tính được bằng tay."""
 import json
 import math
 
@@ -7,8 +6,6 @@ import pytest
 
 from src import cluster_metrics as M
 
-
-# --- Nhãn ---
 
 def test_primary_path_prefers_beauty_and_cleans_html():
     paths = [["Health & Personal Care", "Vitamins"], ["Beauty", "Bath &amp; Body", "Bath", " Bath Salts "]]
@@ -67,14 +64,12 @@ def test_load_item_labels_rejects_gaps_in_item_id(tmp_path):
         M.load_item_labels(path)
 
 
-# --- Purity, NMI (tính tay) ---
-
 @pytest.mark.parametrize("labels, clusters, expected", [
-    (["a", "a", "b", "b"], [0, 0, 1, 1], 1.0),          # mỗi cụm thuần một nhãn
-    (["a", "a", "b", "b"], [0, 1, 0, 1], 0.5),          # mỗi cụm nửa a nửa b: (1 + 1) / 4
-    (["a", "a", "a", "b"], [0, 0, 1, 1], 0.75),         # cụm 0: 2 a; cụm 1: 1 a 1 b -> (2 + 1) / 4
-    (["a", "a", "a", "a"], [0, 1, 2, 3], 1.0),          # mỗi item một cụm: luôn thuần
-    (["a", None, "b"], [0, 0, 1], 1.0),                 # item thiếu nhãn bị bỏ qua
+    (["a", "a", "b", "b"], [0, 0, 1, 1], 1.0),
+    (["a", "a", "b", "b"], [0, 1, 0, 1], 0.5),
+    (["a", "a", "a", "b"], [0, 0, 1, 1], 0.75),
+    (["a", "a", "a", "a"], [0, 1, 2, 3], 1.0),
+    (["a", None, "b"], [0, 0, 1], 1.0),
 ])
 def test_purity_hand_computed(labels, clusters, expected):
     assert M.purity(labels, clusters) == pytest.approx(expected)
@@ -86,12 +81,11 @@ def test_purity_and_nmi_all_missing_is_nan():
 
 
 def test_nmi_perfect_and_independent():
-    assert M.nmi(["a", "a", "b", "b"], [5, 5, 9, 9]) == pytest.approx(1.0)   # chỉ khác cách đánh số cụm
+    assert M.nmi(["a", "a", "b", "b"], [5, 5, 9, 9]) == pytest.approx(1.0)
     assert M.nmi(["a", "a", "b", "b"], [0, 1, 0, 1]) == pytest.approx(0.0)
 
 
 def test_nmi_hand_computed_partial():
-    # labels a,a,b,b; clusters 0,0,0,1 -> H(L)=1, H(C)=0.8113, I = 0.3113 (bit) -> NMI = 2I/(H(L)+H(C))
     h_c = -(0.75 * math.log2(0.75) + 0.25 * math.log2(0.25))
     mi = 1.0 - 0.75 * (-(2 / 3) * math.log2(2 / 3) - (1 / 3) * math.log2(1 / 3))
     assert M.nmi(["a", "a", "b", "b"], [0, 0, 0, 1]) == pytest.approx(2 * mi / (1 + h_c))
@@ -102,8 +96,8 @@ def test_ami_perfect_and_near_zero_for_random_assignment():
     rng = np.random.default_rng(0)
     labels = [f"l{x}" for x in rng.integers(0, 50, 3000)]
     clusters = rng.integers(0, 64, 3000)
-    assert M.nmi(labels, clusters) > 0.1              # NMI bị thổi phồng khi nhiều cụm, nhiều nhãn (≈ 0,15)
-    assert abs(M.ami(labels, clusters)) < 0.01        # AMI đã trừ phần ngẫu nhiên
+    assert M.nmi(labels, clusters) > 0.1
+    assert abs(M.ami(labels, clusters)) < 0.01
     assert math.isnan(M.ami([None], [0]))
 
 
@@ -112,13 +106,11 @@ def test_length_mismatch_raises():
         M.purity(["a", "b"], [0])
 
 
-# --- Entropy, va chạm ---
-
 def test_codebook_entropy_hand_computed():
     ids = np.array([[0, 0, 0], [0, 1, 1], [1, 0, 2], [1, 1, 3]])
-    np.testing.assert_allclose(M.codebook_entropy(ids, codebook_size=4), [0.5, 0.5, 1.0])   # log2(2)/log2(4)
+    np.testing.assert_allclose(M.codebook_entropy(ids, codebook_size=4), [0.5, 0.5, 1.0])
     np.testing.assert_allclose(M.codebook_entropy(np.zeros((5, 2), int), 4), [0.0, 0.0])
-    assert M.codebook_entropy(np.array([[0], [1]]), 256)[0] == pytest.approx(1 / 8)          # 1 bit / 8 bit
+    assert M.codebook_entropy(np.array([[0], [1]]), 256)[0] == pytest.approx(1 / 8)
 
 
 def test_collision_rate_and_full_id_clusters():
@@ -130,9 +122,7 @@ def test_collision_rate_and_full_id_clusters():
     assert M.collision_rate(np.eye(3, dtype=int)) == 0.0
 
 
-# --- Láng giềng ---
-
-PAIRS = np.array([[0, 0, 0], [0, 0, 1], [5, 5, 5], [5, 5, 6]])   # item 0-1 trùng 2 mã, item 2-3 trùng 2 mã
+PAIRS = np.array([[0, 0, 0], [0, 0, 1], [5, 5, 5], [5, 5, 6]])
 
 
 def test_nearest_by_shared_codes_finds_pairs_and_excludes_self():
@@ -140,15 +130,15 @@ def test_nearest_by_shared_codes_finds_pairs_and_excludes_self():
     np.testing.assert_array_equal(nb.ravel(), [1, 0, 3, 2])
     nb2 = M.nearest_by_shared_codes(PAIRS, k=3)
     assert all(i not in row for i, row in enumerate(nb2))
-    assert nb2[0, 0] == 1                                             # láng giềng gần nhất xếp đầu
+    assert nb2[0, 0] == 1
 
 
 def test_nearest_ties_are_random_but_reproducible():
-    ids = np.zeros((50, 2), dtype=int)                                # mọi cặp đều trùng 2 mã: toàn hòa
+    ids = np.zeros((50, 2), dtype=int)
     a = M.nearest_by_shared_codes(ids, k=5, seed=1)
     np.testing.assert_array_equal(a, M.nearest_by_shared_codes(ids, k=5, seed=1))
     assert not np.array_equal(a, M.nearest_by_shared_codes(ids, k=5, seed=2))
-    assert len(set(a[:, 0].tolist())) > 10                            # không dồn về item có chỉ số nhỏ
+    assert len(set(a[:, 0].tolist())) > 10
 
 
 def test_nearest_chunking_gives_same_result():
@@ -166,26 +156,21 @@ def test_neighbor_purity_hand_computed():
     nb = M.nearest_by_shared_codes(PAIRS, k=1)
     assert M.neighbor_purity(nb, ["x", "x", "y", "y"]) == 1.0
     assert M.neighbor_purity(nb, ["x", "y", "x", "y"]) == 0.0
-    # item 1 thiếu nhãn: item 0 không có láng giềng có nhãn -> bỏ; còn item 2, 3 -> 1.0
     assert M.neighbor_purity(nb, ["x", None, "y", "y"]) == 1.0
 
 
 def test_neighbor_purity_counts_only_labeled_neighbors():
     nb = np.array([[1, 2], [0, 2], [0, 1]])
-    # item 0: láng giềng 1 (x), 2 (None) -> 1/1; item 1: 0 (x), 2 (None) -> 1/1; item 2 thiếu nhãn -> bỏ
     assert M.neighbor_purity(nb, ["x", "x", None]) == 1.0
 
 
 def test_chance_neighbor_purity_hand_computed():
-    assert M.chance_neighbor_purity(["x", "x", "y", "y"]) == pytest.approx(4 / 12)      # (2·1 + 2·1) / (4·3)
+    assert M.chance_neighbor_purity(["x", "x", "y", "y"]) == pytest.approx(4 / 12)
     assert M.chance_neighbor_purity(["x", "x", "x", None]) == pytest.approx(1.0)
     assert math.isnan(M.chance_neighbor_purity(["x", None]))
 
 
-# --- Tổng hợp ---
-
 def structured_and_random(n=120, m=8, seed=0):
-    """ID có cấu trúc: 4 danh mục, item cùng danh mục chia sẻ một nửa số mã. ID ngẫu nhiên: xáo trộn từng cột."""
     rng = np.random.default_rng(seed)
     cat = np.repeat(np.arange(4), n // 4)
     proto = rng.integers(0, 16, size=(4, m))
@@ -206,7 +191,6 @@ def test_evaluate_separates_structured_from_random_ids():
     assert s_struct["leaf_nmi_pos_mean"] > s_rand["leaf_nmi_pos_mean"]
     assert s_struct["leaf_ami_pos_mean"] > 0.1 > abs(s_rand["leaf_ami_pos_mean"])
     assert s_struct["leaf_neighbor_chance"] == pytest.approx(s_rand["leaf_neighbor_chance"])
-    # Toàn ID: gần như mỗi item một cụm nên purity toàn ID cao cho cả hai, không phân biệt được
     assert s_struct["leaf_purity_full_id"] == 1.0 and s_rand["leaf_purity_full_id"] > 0.95
 
 
@@ -237,7 +221,6 @@ def test_cli_rejects_bad_ids_spec(tmp_path):
 
 
 def test_cli_prints_vietnamese_on_non_utf8_console(tmp_path, monkeypatch):
-    # Console Windows mặc định cp1252: trước đây "Đã ghi …" gây UnicodeEncodeError và mã thoát 1.
     import io
     import sys
 
