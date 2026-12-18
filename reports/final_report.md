@@ -318,7 +318,7 @@ Tỉ lệ của `hyb` không tăng theo min_support như OPQ, PQ và `hybshuf` v
 
 Giá trị là trung bình 3 seed. Số user đúng tăng từ khoảng 1.627 (OPQ) lên khoảng 1.777 (`hyb`), nhưng tỉ lệ phủ không tăng. Nhóm user đúng ở `hyb` mà sai ở OPQ (cùng seed) được phủ 50,7–53,6% với luật `selected`, thấp hơn mức chung, và khác nhóm mất (46,7–49,1%) có ý nghĩa ở một trong ba seed (p = 0,025, 0,33, 0,31); hai checkpoint `hyb` khác seed cũng cho p = 0,031 ở một cặp. Với luật `strong`, p từ 0,19 đến 0,91. Vì vậy chưa có bằng chứng rằng mức tăng của `hyb` đi qua các cặp (lịch sử, nhãn) mà luật train biết. Các user dùng chung luật và chỉ có 3 seed nên khoảng tin cậy và p-value chỉ mang tính mô tả, chưa hiệu chỉnh đa so sánh.
 
-**Kết luận mục 5.3.** `hyb` có NDCG@10 trung bình cao hơn PQ, OPQ và hai đối chứng; chỉ chênh lệch với `text24` đạt p < 0,05 ở NDCG@10, nên đóng góp của tín hiệu hành vi chưa được khẳng định về thống kê. ID lai khớp luật mua kèm mạnh hơn nhiều so với ID văn bản, một phần do khối hành vi và luật cùng lấy từ train. Nhóm user đúng mới được luật phủ cao hơn nhiều mốc 13,3% nhưng thấp hơn mức của toàn bộ gợi ý đúng, và không khác rõ nhóm user bị mất.
+**Kết luận mục 5.3.** `hyb` có NDCG@10 trung bình cao hơn PQ, OPQ và hai đối chứng; chỉ chênh lệch với `text24` đạt p < 0,05 ở NDCG@10, nên đóng góp của tín hiệu hành vi chưa được khẳng định về thống kê. Theo nhóm (mục 7), mức tăng so với PQ nằm ở item đích có 0–20 lượt train và phân khúc 2, còn ở item trên 20 lượt và phân khúc 3 `hyb` không hơn PQ. ID lai khớp luật mua kèm mạnh hơn nhiều so với ID văn bản, một phần do khối hành vi và luật cùng lấy từ train. Nhóm user đúng mới được luật phủ cao hơn nhiều mốc 13,3% nhưng thấp hơn mức của toàn bộ gợi ý đúng, và không khác rõ nhóm user bị mất.
 
 ## 6. RQ3 – Đồ thị kNN và hiện tượng hub
 
@@ -377,7 +377,7 @@ Hàng đồ thị gốc là một checkpoint seed 42 (NDCG@10 0,03986; Coverage@
 
 ## 7. RQ4 – Coverage, long-tail, cold-start và phân khúc người dùng
 
-Mục này đánh giá bằng Recall, NDCG, coverage, long-tail, kiểm định t ghép cặp theo user và phân khúc người dùng bằng k-means (bài giảng "Recommender systems", "Phân cụm ứng dụng"). Mọi mô hình dùng bộ chấm chung, giữ item đã xem; SASRec-BCE và RPG lấy trung bình 3 seed. Nguồn: `rq4_analysis.md` (PR #22, chưa merge); riêng ItemKNN chọn trên validation lấy từ `arrec_vs_itemknn.md` và `arrec_vs_itemknn.json`.
+Mục này đánh giá bằng Recall, NDCG, coverage, long-tail, kiểm định t ghép cặp theo user và phân khúc người dùng bằng k-means (bài giảng "Recommender systems", "Phân cụm ứng dụng"). Mọi mô hình dùng bộ chấm chung, giữ item đã xem; SASRec-BCE và RPG lấy trung bình 3 seed. Nguồn: `rq4_analysis.md` (PR #22, chưa merge); riêng ItemKNN chọn trên validation lấy từ `arrec_vs_itemknn.md` và `arrec_vs_itemknn.json`. RPG PQ là đối chứng của `hyb` (cùng cách lượng tử hóa, 24 mã đầu trùng), xuất lại ranking từ checkpoint RQ1 và chấm bằng cùng bộ chấm (mục "Đối chứng của Hybrid" của `rq4_analysis.md`).
 
 ItemKNN có hai bản như mục 5.1. Bản mặc định (k = 100, shrink = 0) là baseline đã log và là bản PR #22 dùng; shrink = 0 không phạt độ tương đồng tính trên ít user, nên bản này đưa nhiều item hiếm vào top-10 và được đặt cạnh bản chọn trên validation (k = 20, shrink = 100).
 
@@ -391,31 +391,32 @@ ItemKNN có hai bản như mục 5.1. Bản mặc định (k = 100, shrink = 0) 
 | SASRec-BCE | 0,05192 | 0,02243 | 91,41% | 26,86% | 1,42 × 10⁻¹⁰⁵ |
 | AR-Rec | 0,05621 | 0,03097 | 23,54% | 12,33% | 6,25 × 10⁻²⁵ |
 | RPG OPQ | 0,07277 | 0,04194 | 41,58% | 16,30% | – |
+| RPG PQ | 0,07521 | 0,04403 | 37,40% | 16,21% | 1,14 × 10⁻⁴ |
 | RPG `hyb` | 0,07946 | 0,04548 | 54,09% | 20,30% | 4,00 × 10⁻⁹ |
 
 **Bảng 7b. NDCG@10 theo tần suất train của item đích.**
 
-| Tần suất | User | Popularity | ItemKNN (mặc định) | ItemKNN (chọn trên validation) | SASRec-BCE | AR-Rec | RPG OPQ | RPG `hyb` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0–5 | 6.197 | 0,0000 | 0,0181 | 0,0077 | 0,0060 | 0,0065 | 0,0065 | 0,0079 |
-| 6–10 | 4.261 | 0,0000 | 0,0198 | 0,0166 | 0,0105 | 0,0204 | 0,0130 | 0,0169 |
-| 11–15 | 2.538 | 0,0000 | 0,0180 | 0,0205 | 0,0132 | 0,0343 | 0,0344 | 0,0390 |
-| 16–20 | 1.529 | 0,0000 | 0,0152 | 0,0231 | 0,0139 | 0,0323 | 0,0289 | 0,0314 |
-| > 20 | 7.838 | 0,0153 | 0,0324 | 0,0585 | 0,0466 | 0,0548 | 0,0907 | 0,0955 |
+| Tần suất | User | Popularity | ItemKNN (mặc định) | ItemKNN (chọn trên validation) | SASRec-BCE | AR-Rec | RPG OPQ | RPG PQ | RPG `hyb` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0–5 | 6.197 | 0,0000 | 0,0181 | 0,0077 | 0,0060 | 0,0065 | 0,0065 | 0,0066 | 0,0079 |
+| 6–10 | 4.261 | 0,0000 | 0,0198 | 0,0166 | 0,0105 | 0,0204 | 0,0130 | 0,0153 | 0,0169 |
+| 11–15 | 2.538 | 0,0000 | 0,0180 | 0,0205 | 0,0132 | 0,0343 | 0,0344 | 0,0360 | 0,0390 |
+| 16–20 | 1.529 | 0,0000 | 0,0152 | 0,0231 | 0,0139 | 0,0323 | 0,0289 | 0,0272 | 0,0314 |
+| > 20 | 7.838 | 0,0153 | 0,0324 | 0,0585 | 0,0466 | 0,0548 | 0,0907 | 0,0951 | 0,0955 |
 
-PR #22 không báo nhóm trên 20 lần; hàng này của các mô hình ngoài cột ItemKNN chọn trên validation được suy từ `rq4_analysis.json` bằng trung bình toàn tập trừ tổng có trọng số của bốn nhóm.
+PR #22 không báo nhóm trên 20 lần; hàng này của các mô hình ngoài cột ItemKNN chọn trên validation được suy từ `rq4_analysis.json` bằng trung bình toàn tập trừ tổng có trọng số của bốn nhóm. Cột RPG PQ lấy trực tiếp từ `rq4_analysis.json`, nhóm "> 20" đã có sẵn trong file này.
 
 **Bảng 7c. NDCG@10 theo phân khúc người dùng (k-means, 3 nhóm, đặc trưng chỉ từ train).**
 
-| Nhóm | User | Popularity | ItemKNN (mặc định) | SASRec-BCE | AR-Rec | RPG OPQ | RPG `hyb` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 1: lịch sử ngắn, ít đa dạng | 2.906 | 0,0076 | 0,0410 | 0,0321 | 0,0403 | 0,0537 | 0,0608 |
-| 2: lịch sử ngắn, đa dạng | 14.671 | 0,0058 | 0,0230 | 0,0188 | 0,0301 | 0,0319 | 0,0357 |
-| 3: lịch sử dài, thiên về item phổ biến | 4.786 | 0,0027 | 0,0130 | 0,0276 | 0,0279 | 0,0657 | 0,0663 |
+| Nhóm | User | Popularity | ItemKNN (mặc định) | SASRec-BCE | AR-Rec | RPG OPQ | RPG PQ | RPG `hyb` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1: lịch sử ngắn, ít đa dạng | 2.906 | 0,0076 | 0,0410 | 0,0321 | 0,0403 | 0,0537 | 0,0595 | 0,0608 |
+| 2: lịch sử ngắn, đa dạng | 14.671 | 0,0058 | 0,0230 | 0,0188 | 0,0301 | 0,0319 | 0,0334 | 0,0357 |
+| 3: lịch sử dài, thiên về item phổ biến | 4.786 | 0,0027 | 0,0130 | 0,0276 | 0,0279 | 0,0657 | 0,0672 | 0,0663 |
 
-**Phân tích nâng cấp chính theo nhóm.** `hyb` có NDCG@10 cao hơn OPQ ở cả năm nhóm tần suất và cả ba phân khúc; mức tăng lớn nhất theo phân khúc ở phân khúc 1 (+0,0071) và gần bằng không ở phân khúc 3 (+0,0006). Các chênh lệch theo nhóm chưa được kiểm định riêng. Trên toàn tập, chênh lệch `hyb` so với OPQ có ý nghĩa theo user (Bảng 7a) nhưng chưa đạt 0,05 ở mức seed: Welch p = 0,062 (NDCG@10) và 0,143 (Coverage@10) với bộ chấm chung (PR #22); p = 0,063 ở mục 5.3 là cùng phép so sánh NDCG@10 trên số của bộ chấm trong code gốc.
+**Phân tích nâng cấp chính theo nhóm.** `hyb` có NDCG@10 cao hơn OPQ ở cả năm nhóm tần suất và cả ba phân khúc, nhưng `hyb` lấy 24 mã đầu từ PQ nên phép so với OPQ gộp cả việc đổi cách lượng tử hóa. Cột RPG PQ tách hai phần, và hai thay đổi tác động lên các nhóm khác nhau. Ở item đích trên 20 lượt và phân khúc 1, gần hết mức tăng so với OPQ đã có ở PQ (PQ − OPQ: +0,0044 và +0,0057; p = 0,0012 và 0,0014), còn `hyb` không khác PQ (p = 0,73 và 0,45). Ở item đích 0–20 lượt, `hyb` cao hơn PQ ở cả bốn nhóm (+0,0013 đến +0,0042); riêng nhóm 0–5, PQ gần bằng OPQ (+0,0001, p = 0,71). Ở nhóm 6–10, 11–15 và 16–20, cả ba seed `hyb` cao hơn cả ba seed PQ; ở nhóm 0–5 hai khoảng chạm nhau. Ở phân khúc 3, `hyb` thấp hơn PQ 0,0009 (p = 0,50). Các p-value theo nhóm là paired t-test theo user trên điểm trung bình seed; sau hiệu chỉnh Holm trên 8 nhóm, chênh lệch `hyb` − PQ chỉ còn ý nghĩa ở phân khúc 2 (p = 0,0028), nên mức tăng theo nhóm tần suất là xu hướng. Trên toàn tập, `hyb` cao hơn PQ 0,0015 NDCG@10 (p theo user = 0,0089; Welch theo seed p = 0,080) và phủ thêm 16,7 điểm phần trăm catalog (Coverage@10 của PQ là 37,40%, thấp hơn OPQ; Welch p = 0,044), nên mức phủ thêm của `hyb` không đến từ PQ. So với OPQ, chênh lệch `hyb` có ý nghĩa theo user (Bảng 7a) nhưng chưa đạt 0,05 ở mức seed: Welch p = 0,062 (NDCG@10) và 0,143 (Coverage@10) với bộ chấm chung (PR #22); p = 0,063 ở mục 5.3 là cùng phép so sánh NDCG@10 trên số của bộ chấm trong code gốc. `text24` thấp hơn PQ ở mọi nhóm, nên không dùng làm đối chứng chính; số liệu của nó, khoảng theo seed và Holm từng nhóm ở mục "Đối chứng của Hybrid" của `rq4_analysis.md`.
 
-**Kết luận mục 7.** RPG đạt NDCG@10 trung bình cao nhất toàn tập nhưng không dẫn đầu mọi nhóm tần suất: ở nhóm 6–10 và 16–20 AR-Rec cao nhất, còn `hyb` cao nhất ở nhóm 11–15 và trên 20. Ở item đích xuất hiện 0–5 lần, mức dẫn đầu của ItemKNN phụ thuộc cấu hình: bản mặc định đạt 0,0181, bản chọn trên validation chỉ đạt 0,0077, xấp xỉ `hyb` (0,0079).
+**Kết luận mục 7.** RPG đạt NDCG@10 trung bình cao nhất toàn tập nhưng không dẫn đầu mọi nhóm tần suất: ở nhóm 6–10 và 16–20 AR-Rec cao nhất, còn `hyb` cao nhất ở nhóm 11–15 và trên 20. Ở item đích xuất hiện 0–5 lần, mức dẫn đầu của ItemKNN phụ thuộc cấu hình: bản mặc định đạt 0,0181, bản chọn trên validation chỉ đạt 0,0077, xấp xỉ `hyb` (0,0079). So với PQ, mức tăng của `hyb` nằm ở item đích 0–20 lượt (xu hướng, chưa qua hiệu chỉnh Holm) và phân khúc 2; ở item trên 20 lượt và phân khúc 1, phần tăng so với OPQ chủ yếu đến từ việc đổi sang PQ, còn ở phân khúc 3 `hyb` không hơn PQ.
 
 ## 8. Thảo luận
 
