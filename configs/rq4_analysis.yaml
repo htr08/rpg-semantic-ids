@@ -35,9 +35,32 @@ models:
       42: experiments/rpg_ranking_export/hyb_s42/test
       43: experiments/rpg_ranking_export/hyb_s43/test
       44: experiments/rpg_ranking_export/hyb_s44/test
+  # Đối chứng của hybrid: PQ cùng cách lượng tử hóa (24 mã đầu trùng hybrid, 8 mã cuối vẫn là văn bản)
+  # và text24 (chỉ 24 mã văn bản). Checkpoint train ở RQ1 và PR upgrade/hybrid-ids; ranking xuất lại
+  # từ checkpoint, không train thêm. Không vẽ trong hình để hình giữ như cũ.
+  pq:
+    label: RPG PQ
+    in_figure: false
+    runs:
+      42: experiments/rpg_ranking_export/pq_s42/test
+      43: experiments/rpg_ranking_export/pq_s43/test
+      44: experiments/rpg_ranking_export/pq_s44/test
+  text24:
+    label: RPG text24
+    in_figure: false
+    runs:
+      42: experiments/rpg_ranking_export/text24_s42/test
+      43: experiments/rpg_ranking_export/text24_s43/test
+      44: experiments/rpg_ranking_export/text24_s44/test
 
 reference_model: opq
 seed_comparison_model: hybrid
+# Ngoài hybrid so với OPQ, so thêm trong từng nhóm tần suất và phân khúc; Holm hiệu chỉnh riêng từng cặp
+# trên 8 nhóm (5 nhóm tần suất, 3 phân khúc).
+group_comparisons:
+  - [hybrid, pq]
+  - [hybrid, text24]
+  - [pq, opq]
 segments:
   n_clusters: 3
   seed: 42
