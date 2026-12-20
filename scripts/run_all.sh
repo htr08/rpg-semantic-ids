@@ -4,7 +4,7 @@
 #   bash scripts/run_all.sh                 # chặng mặc định: data rq2 ids tables, rồi in kế hoạch GPU
 #   bash scripts/run_all.sh data rq2        # chỉ các chặng được liệt kê
 #   bash scripts/run_all.sh --dry-run       # chỉ in lệnh, không chạy
-#   bash scripts/run_all.sh --skip-slow rq2 # bỏ các bước trên 10 phút (AR-Rec sweep, item2vec)
+#   bash scripts/run_all.sh --skip-slow rq2 # bỏ hai bước chậm nhất (AR-Rec sweep, item2vec)
 #   bash scripts/run_all.sh gpu             # chỉ in các bước cần GPU và chạy ở đâu
 #
 # Chặng     | Cần gì                                    | Thời gian (CPU) | Sinh ra
@@ -21,10 +21,12 @@
 # Khi chạy lại, chỉ các trường đo thời gian (*_seconds) và chữ số cuối của số thực được phép khác.
 #
 # Trên Windows chạy bằng Git Bash. Đặt PYTHON=... nếu không dùng `python` trong PATH.
+# Python in ra UTF-8 kể cả khi đầu ra đi qua pipe, tee hoặc file log (Windows mặc định cp1252).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PY="${PYTHON:-python}"
+export PYTHONIOENCODING=utf-8
 DRY=0
 SKIP_SLOW=0
 STAGES=()
@@ -54,7 +56,7 @@ step() {  # step "mô tả" lệnh...
   echo "    xong sau $((SECONDS - t0)) giây"
 }
 
-slow() {  # bước trên 10 phút; bỏ qua khi có --skip-slow
+slow() {  # hai bước chậm nhất (item2vec khoảng 8 phút, AR-Rec sweep khoảng 17 phút); bỏ qua khi có --skip-slow
   if [ "$SKIP_SLOW" -eq 1 ]; then
     SKIPPED+=("$1 (--skip-slow)")
     echo; echo "--  Bỏ qua (chậm): $1"
@@ -148,6 +150,8 @@ stage_tables() {
   "$PY" - "$out/rq1/rq1_scatter_table.csv" reports/rq1/analysis/rq1_scatter_table.csv \
           "$out/hyb_vs_baselines.csv" reports/behavior/hyb_vs_baselines.csv <<'PYEOF' || MISMATCH=1
 import csv, math, sys
+
+sys.stdout.reconfigure(encoding="utf-8")
 
 def same(x, y):
     if x == y:
