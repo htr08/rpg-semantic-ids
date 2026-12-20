@@ -365,7 +365,7 @@ def run_control(args) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     _utf8_stdout()
-    parser = argparse.ArgumentParser(prog="python -m src.behavior_ids", description='Nâng cấp chính: semantic ID có tín hiệu hành vi. Đường chính là ``--mode split`` (ID lai ``hyb``: 24 mã văn bản +')
+    parser = argparse.ArgumentParser(prog="python -m src.behavior_ids", description='Nâng cấp chính: semantic ID có tín hiệu hành vi (trial, control, compare). Đường chính là --mode split: ID lai hyb gồm 24 mã văn bản PQ và 8 mã hành vi.')
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("trial", help="tạo ID cho mỗi cấu hình (split: b mã hành vi; blend: α) và so sánh, chưa train")
     p.add_argument("--processed-dir", required=True)

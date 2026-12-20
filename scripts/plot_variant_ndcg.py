@@ -55,14 +55,15 @@ def plot(vals: dict[str, np.ndarray], out: Path) -> None:
                 va="center", ha="left", fontsize=8, color=FOCAL)
     ax.set_xlim(-0.4, 4.75)
     ax.margins(y=0.08)
-    ax.set_title("ID lai hyb có NDCG@10 trung bình cao nhất trong năm bộ ID")
+    ax.set_title("NDCG@10 theo seed của năm bộ ID: điểm là từng seed, vạch là trung bình ± 1 độ lệch chuẩn (n = 3)\n"
+                 "hyb cao nhất trung bình, nhưng hơn PQ chưa đạt p < 0,05 theo seed (Welch p = 0,062)")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
     plt.close(fig)
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description='Tự viết (A): vẽ NDCG@10 trên test của 5 bộ ID (OPQ, PQ, text24, hybshuf, hyb), mỗi bộ 3 seed.')
+    p = argparse.ArgumentParser(description='Vẽ NDCG@10 trên test của 5 bộ ID (OPQ, PQ, text24, hybshuf, hyb), mỗi bộ 3 seed.')
     p.add_argument("--runs-csv", type=Path, default=ROOT / "reports" / "rq1" / "rq1_runs.csv")
     p.add_argument("--out", type=Path, default=ROOT / "reports" / "figures" / "hyb_variants_ndcg10.png")
     a = p.parse_args(argv)

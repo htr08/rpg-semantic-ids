@@ -223,7 +223,7 @@ def _utf8_stdout() -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     _utf8_stdout()
-    parser = argparse.ArgumentParser(prog="python -m src.tokenizer", description='Tạo semantic ID tự viết cho RQ1: PQ, RQ và token ngẫu nhiên (hoán vị mã OPQ). ID có tín hiệu hành vi thêm sau.')
+    parser = argparse.ArgumentParser(prog="python -m src.tokenizer", description='Tạo semantic ID tự viết cho RQ1: PQ, RQ và token ngẫu nhiên (hoán vị mã OPQ). ID lai có tín hiệu hành vi nằm ở src.behavior_ids.')
     sub = parser.add_subparsers(dest="method", required=True)
     parsers = {}
     for name, help_text in [("pq", "PQ thường bằng FAISS (chuỗi IVF1,PQ32x8) trên PCA 128"),
