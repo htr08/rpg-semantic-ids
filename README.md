@@ -2,7 +2,7 @@
 
 Khai phá cấu trúc ẩn sau Semantic ID: phân cụm, mẫu mua kèm và hiện tượng hub trong hệ gợi ý sinh RPG (KDD 2025).
 
-Dự án học phần *Khai phá & Phân tích dữ liệu*, nhóm 3 thành viên, thực hiện từ 6/11 đến 10/12/2026. Mô hình RPG (Hou và cộng sự, KDD 2025) được dùng làm công cụ để phân tích dữ liệu sản phẩm Amazon Beauty (2014, 5-core: 22.363 user, 12.101 item, 198.502 tương tác gốc; 176.139 tương tác trong train + validation).
+Dự án học phần *Khai phá & Phân tích dữ liệu*, nhóm 3 thành viên, bắt đầu từ 6/11/2026 (hạn nộp ban đầu 10/12 đã được lùi; lịch trong `docs/project_plan.md` là lịch ban đầu). Mô hình RPG (Hou và cộng sự, KDD 2025) được dùng làm công cụ để phân tích dữ liệu sản phẩm Amazon Beauty (2014, 5-core: 22.363 user, 12.101 item, 198.502 tương tác gốc; 176.139 tương tác trong train + validation).
 
 Kế hoạch đầy đủ: [docs/project_plan.md](docs/project_plan.md).
 
@@ -35,7 +35,7 @@ data/processed/      chuỗi, embedding, semantic_ids.npy (không commit)
 data/splits/         chỉ số leave-last-out dùng chung (commit)
 third_party/         chỗ đặt bản clone code gốc khi chạy trên máy (không commit)
 adapters/            adapter nạp semantic ID / embedding vào code gốc
-notebooks/           EDA, semantic ID như phân cụm, khai phá mẫu, so sánh phân cụm, cold-start, hubness
+notebooks/           01_eda.ipynb (EDA) và kaggle_export_rankings.ipynb (xuất ranking test trên Kaggle); các phân tích khác chạy bằng module trong src/
 scripts/             tải dữ liệu, tạo semantic ID, chạy baseline và RPG, run_all.sh
 src/                 module tự viết (preprocessing, tokenizer, evaluate, patterns, graph, ...)
 tests/               unit test
@@ -46,15 +46,22 @@ docs/                tài liệu kế hoạch
 
 ## Thiết lập môi trường
 
-Yêu cầu Python 3.10 trở lên. Mỗi thành viên dùng môi trường ảo riêng:
+Dự án dùng hai bộ phiên bản thư viện, cho hai việc khác nhau. Không cài hai bộ vào cùng một môi trường: chúng ghim `faiss-cpu` và `sentence-transformers` khác nhau, nên cài bộ sau sẽ thay phiên bản của bộ trước.
+
+| Môi trường | Dùng cho | Cài gì | Nơi chạy |
+|---|---|---|---|
+| Colab (RPG) | Tạo các bộ semantic ID đã dùng để train (`src.tokenizer`, `src.behavior_ids`), train và chấm RPG bằng code gốc qua `scripts/run_rpg.py` và `adapters/` | PyTorch có sẵn trong runtime Colab, cộng dòng `pip install` ở [Chạy RPG bằng code gốc](#chạy-rpg-bằng-code-gốc-và-adapter) | Colab GPU T4 |
+| Phân tích | Tiền xử lý, EDA, khai phá mẫu, phân cụm, đánh giá, đồ thị, baseline, hình và bảng; `scripts/run_all.sh`; CI | `requirements.txt` (Python 3.12 đã kiểm tra; CI cài tập con `requirements-ci.txt`) | Máy cá nhân, CPU |
+
+Phiên bản thật lúc tạo semantic ID được ghi trong `reports/rq1/ID_MANIFEST.json` và `reports/behavior/ID_MANIFEST.json` (Python 3.13.18, NumPy 2.4.6, scikit-learn 1.6.1, FAISS 1.12.0), khác bản ghim trong `requirements.txt`. Tạo lại ID trên máy khác không cho đúng từng mã (OPQ nhạy với sai khác số học; chỉ cấu trúc láng giềng được giữ, xem `reports/rq1/id_check.json` và dòng 25/11 của `reports/decisions.md`), nên mọi phân tích dùng đúng file ID đã dùng để train; chặng `ids` của `scripts/run_all.sh` kiểm SHA-256 của file embedding và semantic ID đầu vào thay vì tạo lại. Hai môi trường nối với nhau qua file: semantic ID (`.npy`) qua `adapters.load_ids` thành file của code gốc; lần train ghi checkpoint và `results/<run_id>.json`; môi trường phân tích đọc lại kết quả. Các lượt chấm lại và xuất ranking từ checkpoint (`reports/rpg_ranking_exports.json`, `reports/rpg_graph_ablation.json`) chạy bằng code gốc trên GPU với PyTorch 2.8.0+cu129; mỗi file ghi lại phiên bản PyTorch và thiết bị.
+
+Môi trường phân tích:
 
 ```bash
 python -m venv venv
 # Windows: venv/Scripts/activate      # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 ```
-
-Trên Kaggle/Colab, chạy `pip install -r requirements.txt` ở cell đầu notebook.
 
 ## Chạy RPG bằng code gốc và adapter
 
@@ -130,7 +137,7 @@ python scripts/run_rpg.py --sent_emb_model=x/text24 --n_codebook=24 --seed=42   
 python -m src.behavior_ids compare --variant hyb --baseline pq opq hybshuf text24 --out reports/behavior/hyb_vs_baselines.csv
 ```
 
-Trên Colab, các bước này nằm trong notebook v9.5 (thử nhanh, chốt `hyb`), v9.2 (train), v9.6 (kiểm soát `hybshuf`) và v9.7 (kiểm soát `text24`).
+Nhóm chạy các bước này trên Colab bằng notebook v9.5 (thử nhanh, chốt `hyb`), v9.2 (train), v9.6 (kiểm soát `hybshuf`) và v9.7 (kiểm soát `text24`). Các notebook này không nằm trong repo; các lệnh trên là phần tương đương của chúng, chạy theo thứ tự 1 → 4. Cả bốn bước chạy ở môi trường Colab (xem [Thiết lập môi trường](#thiết-lập-môi-trường)).
 
 ## Tải dữ liệu Beauty 2014 (phần B)
 

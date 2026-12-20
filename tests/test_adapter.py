@@ -1,8 +1,3 @@
-"""Unit test cho adapters/load_ids.py.
-
-Dùng thư mục cache giả (tmp_path) có cùng cấu trúc với code gốc RPG_KDD2025 nên không cần
-GPU, torch hay faiss. Kiểm tra trên dữ liệu thật (12.101 item) nằm trong notebook Colab.
-"""
 import json
 import os
 import sys
@@ -33,13 +28,10 @@ def code_goc_sem_ids_to_tokens(item2sem_ids, n_digit, codebook_size):
     for item in item2sem_ids:
         tokens = list(item2sem_ids[item])
         for digit in range(n_digit):
-            # "+ 1" as 0 is reserved for padding
             tokens[digit] += codebook_size * digit + 1
         item2sem_ids[item] = tuple(tokens)
     return item2sem_ids
 
-
-# --- Tên file theo quy ước code gốc ---
 
 def test_index_factory_default_matches_code_goc():
     assert A.index_factory() == "OPQ32,IVF1,PQ32x8"
@@ -53,7 +45,6 @@ def test_index_factory_rejects_non_power_of_two(bad):
 
 
 def test_file_names_follow_basename_of_sent_emb_model(tmp_path):
-    # tokenizer.py dòng 260–263 và 267–270: tên file = basename(sent_emb_model)
     proc = make_cache(tmp_path)
     model = A.run_args("pq")["sent_emb_model"]
     expected_ids = os.path.join(str(proc), f"{os.path.basename(model)}_OPQ32,IVF1,PQ32x8.sem_ids")
@@ -68,8 +59,6 @@ def test_run_args():
     assert A.run_args("text24", n_codebook=24) == {"sent_emb_model": "x/text24", "n_codebook": 24}
 
 
-# --- Thứ tự item ---
-
 @pytest.mark.parametrize("first", ["[PAD]", None])
 def test_load_id2item_accepts_both_padding_styles(tmp_path, first):
     proc = make_cache(tmp_path, first=first)
@@ -82,21 +71,19 @@ def test_load_id2item_rejects_missing_padding(tmp_path):
         A.load_id2item(proc)
 
 
-# --- Chế độ (b): semantic ID ---
-
 def random_ids(n=len(ASINS), m=4, k=16, seed=0):
     return np.random.default_rng(seed).integers(0, k, size=(n, m))
 
 
 def test_write_ids_rows_follow_item_id_order(tmp_path):
     proc = make_cache(tmp_path)
-    ids = np.arange(len(ASINS) * 4).reshape(len(ASINS), 4) % 16   # mỗi hàng khác nhau
+    ids = np.arange(len(ASINS) * 4).reshape(len(ASINS), 4) % 16
     path = A.write_semantic_ids(ids, proc, "pq", n_codebook=4, codebook_size=16)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert list(data) == ASINS                                   # thứ tự item_id 1..N
-    for i, asin in enumerate(ASINS):                              # hàng i <-> item_id i + 1
+    assert list(data) == ASINS
+    for i, asin in enumerate(ASINS):
         assert data[asin] == ids[i].tolist()
-    assert all(type(v) is int for row in data.values() for v in row)   # JSON số nguyên thuần
+    assert all(type(v) is int for row in data.values() for v in row)
 
 
 def test_write_then_read_roundtrip(tmp_path):
@@ -108,7 +95,6 @@ def test_write_then_read_roundtrip(tmp_path):
 
 
 def test_raw_codes_are_stored_without_offset(tmp_path):
-    # Code gốc tự cộng offset khi nạp; nếu adapter cộng trước thì offset bị cộng hai lần.
     proc = make_cache(tmp_path)
     ids = np.full((len(ASINS), 4), 15)
     path = A.write_semantic_ids(ids, proc, "pq", n_codebook=4, codebook_size=16)
@@ -130,8 +116,8 @@ def test_token_ranges_do_not_overlap_between_codebooks():
     for digit in range(32):
         assert tokens[0, digit] == 256 * digit + 1
         assert tokens[1, digit] == 256 * (digit + 1)
-    assert A.to_tokens(np.array([[5] * 32]))[0, 31] == 7942       # ví dụ trong ghi chú đọc code
-    assert tokens.min() == 1 and tokens.max() == 8192             # 0 = padding, 8193 = eos
+    assert A.to_tokens(np.array([[5] * 32]))[0, 31] == 7942
+    assert tokens.min() == 1 and tokens.max() == 8192
 
 
 def test_default_shape_is_32_codes_of_256(tmp_path):
@@ -143,13 +129,13 @@ def test_default_shape_is_32_codes_of_256(tmp_path):
 
 
 @pytest.mark.parametrize("ids, err", [
-    (np.zeros((len(ASINS) - 1, 4), dtype=int), ValueError),    # thiếu một item
-    (np.zeros((len(ASINS) + 1, 4), dtype=int), ValueError),    # thừa một item
-    (np.zeros((len(ASINS), 3), dtype=int), ValueError),        # sai số codebook
-    (np.full((len(ASINS), 4), 16), ValueError),                # mã = codebook_size
-    (np.full((len(ASINS), 4), -1), ValueError),                # mã âm
-    (np.zeros((len(ASINS), 4), dtype=float), TypeError),       # không phải số nguyên
-    (np.zeros(len(ASINS) * 4, dtype=int), ValueError),         # mảng 1 chiều
+    (np.zeros((len(ASINS) - 1, 4), dtype=int), ValueError),
+    (np.zeros((len(ASINS) + 1, 4), dtype=int), ValueError),
+    (np.zeros((len(ASINS), 3), dtype=int), ValueError),
+    (np.full((len(ASINS), 4), 16), ValueError),
+    (np.full((len(ASINS), 4), -1), ValueError),
+    (np.zeros((len(ASINS), 4), dtype=float), TypeError),
+    (np.zeros(len(ASINS) * 4, dtype=int), ValueError),
 ])
 def test_write_ids_rejects_invalid_input(tmp_path, ids, err):
     proc = make_cache(tmp_path)
@@ -186,7 +172,7 @@ def test_read_rejects_file_missing_items(tmp_path):
 def test_sidecar_records_source_and_collisions(tmp_path):
     proc = make_cache(tmp_path)
     ids = np.zeros((len(ASINS), 4), dtype=int)
-    ids[0] = 1                                                   # 4 item còn lại trùng nhau
+    ids[0] = 1
     A.write_semantic_ids(ids, proc, "pq", n_codebook=4, codebook_size=16, source="pq.npy")
     info = json.loads(A.sidecar_path(proc, "pq").read_text())
     assert info["mode"] == "semantic_ids" and info["source"] == "pq.npy"
@@ -200,27 +186,24 @@ def test_collision_stats():
                  "n_collision_groups": 2, "collision_rate": 5 / 6}
 
 
-# --- Chế độ (a): embedding ---
-
 def test_write_embeddings_matches_code_goc_reader(tmp_path):
     proc = make_cache(tmp_path)
-    emb = np.random.default_rng(0).normal(size=(len(ASINS), 7))      # float64 đầu vào
+    emb = np.random.default_rng(0).normal(size=(len(ASINS), 7))
     path = A.write_embeddings(emb, proc, "behav")
     assert path.name == "behav.sent_emb"
-    # Cách code gốc đọc (tokenizer.py dòng 273)
     back = np.fromfile(path, dtype=np.float32).reshape(-1, 7)
-    np.testing.assert_array_equal(back, emb.astype(np.float32))      # hàng i <-> item_id i + 1
+    np.testing.assert_array_equal(back, emb.astype(np.float32))
     np.testing.assert_array_equal(A.read_embeddings(proc, "behav", 7), back)
-    assert path.stat().st_size == len(ASINS) * 7 * 4                 # không có header
+    assert path.stat().st_size == len(ASINS) * 7 * 4
 
 
 def test_read_embeddings_detects_wrong_dim(tmp_path):
     proc = make_cache(tmp_path)
     A.write_embeddings(np.ones((len(ASINS), 6)), proc, "behav")
     with pytest.raises(ValueError):
-        A.read_embeddings(proc, "behav", 4)                         # 30 số, không chia hết cho 4
+        A.read_embeddings(proc, "behav", 4)
     with pytest.raises(ValueError):
-        A.read_embeddings(proc, "behav", 3)                         # ra 10 hàng thay vì 5
+        A.read_embeddings(proc, "behav", 3)
 
 
 @pytest.mark.parametrize("emb", [
@@ -237,7 +220,6 @@ def test_write_embeddings_rejects_invalid_input(tmp_path, emb):
 
 
 def test_write_embeddings_handles_stale_sem_ids(tmp_path):
-    # Có sẵn .sem_ids cùng tên thì code gốc sẽ bỏ qua PCA + OPQ (dòng 265), nên phải xử lý.
     proc = make_cache(tmp_path)
     A.write_semantic_ids(np.zeros((len(ASINS), 32), dtype=int), proc, "behav")
     with pytest.raises(FileExistsError):
@@ -252,8 +234,6 @@ def test_write_embeddings_rejects_reserved_name(tmp_path):
     with pytest.raises(ValueError):
         A.write_embeddings(np.ones((len(ASINS), 4)), proc, "sentence-t5-base")
 
-
-# --- CLI ---
 
 def test_cli_ids_and_export_roundtrip(tmp_path, capsys):
     proc = make_cache(tmp_path)
@@ -271,8 +251,6 @@ def test_cli_emb(tmp_path, capsys):
     assert A.main(["emb", "--processed-dir", str(proc), "--npy", str(tmp_path / "e.npy"), "--name", "e"]) == 0
     assert "'sent_emb_dim': 9" in capsys.readouterr().out
 
-
-# --- Kiểm tra trước khi chạy code gốc ---
 
 def test_resolve_run_mode_b(tmp_path):
     proc = make_cache(tmp_path)
@@ -297,7 +275,6 @@ def test_resolve_run_rejects_dim_different_from_sidecar(tmp_path):
 
 
 def test_resolve_run_checks_file_size_when_dim_divides(tmp_path):
-    # 5 item x 12 số = 60 số: reshape(-1, 6) của code gốc vẫn chạy được (10 hàng) nhưng sai
     proc = make_cache(tmp_path)
     np.ones((len(ASINS), 12), dtype=np.float32).tofile(A.sent_emb_path(proc, "raw"))
     with pytest.raises(ValueError, match="byte"):
@@ -325,10 +302,7 @@ def test_resolve_run_validates_sem_ids_content(tmp_path):
         A.resolve_run(proc, "broken")
 
 
-# --- Đối chứng với code gốc thật (chạy khi có code gốc, ví dụ trên Colab) ---
-
 def test_tokens_match_real_code_goc(tmp_path, monkeypatch):
-    """Chạy với RPG_KDD2025_DIR=/content/RPG_KDD2025; CI bỏ qua vì không có code gốc và faiss."""
     repo = os.environ.get("RPG_KDD2025_DIR")
     if not repo or not os.path.isdir(os.path.join(repo, "genrec")):
         pytest.skip("cần RPG_KDD2025_DIR trỏ tới code gốc RPG_KDD2025 @ 7dcf95c")
@@ -338,7 +312,7 @@ def test_tokens_match_real_code_goc(tmp_path, monkeypatch):
     proc = make_cache(tmp_path)
     ids = np.random.default_rng(0).integers(0, 256, size=(len(ASINS), 32))
     path = A.write_semantic_ids(ids, proc, "pq")
-    data = json.loads(path.read_text(encoding="utf-8"))               # đọc giống code gốc (dòng 290)
+    data = json.loads(path.read_text(encoding="utf-8"))
     fake_self = SimpleNamespace(n_digit=32, codebook_size=256)
-    tokens = upstream.RPGTokenizer._sem_ids_to_tokens(fake_self, data)  # hàm thật của code gốc
+    tokens = upstream.RPGTokenizer._sem_ids_to_tokens(fake_self, data)
     np.testing.assert_array_equal(np.array([tokens[a] for a in ASINS]), A.to_tokens(ids))
