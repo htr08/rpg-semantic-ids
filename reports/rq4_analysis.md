@@ -2,7 +2,7 @@
 
 Các độ đo hệ gợi ý mô tả độ chính xác, độ phủ catalog, độ đa dạng và kết quả theo nhóm. Phân khúc người dùng dùng k-means trên hành vi train. Cùng một split test leave-last-out có 22.363 user và 12.101 item cho mọi mô hình. Xếp hạng giữ item đã xem. Không nhãn test nào là item đã xem (0/22.363), nên item đã xem trong top-10 luôn là lượt trượt. [Kết quả JSON và checksum](rq4_analysis.json) · [Định nghĩa các độ đo](../docs/evaluation.md)
 
-**Kết luận.** RPG có NDCG@10 cao nhất toàn tập (Hybrid 0,04548, OPQ 0,04194), trên AR-Rec (0,03097) và ItemKNN chọn trên validation (0,02971). Mọi mô hình trừ ItemKNN cấu hình mặc định dồn phần lớn top-10 vào nhóm head: 87,67% với AR-Rec, 83,70% với OPQ, 79,70% với Hybrid, 73,14% với SASRec-BCE và 71,07% với ItemKNN chọn trên validation, trong khi chỉ 43,32% nhãn test thuộc head. ItemKNN mặc định (k = 100, shrink = 0) phủ 98,38% catalog và đưa 72,48% vị trí vào long-tail nhưng NDCG@10 chỉ 0,02322; chọn k và shrink trên validation tăng NDCG@10 lên 0,02971 và giảm long-tail xuống 28,93%, tức ItemKNN đổi độ phủ long-tail lấy độ chính xác. Ở nhóm item đích có 0–5 tương tác train, mọi mô hình đều thấp: ItemKNN mặc định cao nhất (0,01805), Hybrid (0,00790) và ItemKNN chọn trên validation (0,00770) gần nhau, OPQ 0,00649. Hybrid tăng NDCG@10 tương đối 8,42% so với OPQ; mức tăng có ý nghĩa theo user (p = 4,00 × 10⁻⁹) nhưng chưa đạt ngưỡng 0,05 ở mức seed (Welch p = 0,062). Coverage tăng từ 41,58% lên 54,09% ở trung bình ba seed, nhưng khoảng theo seed chồng nhau (OPQ 34,09–51,50%, Hybrid 47,63–62,66%; Welch p = 0,14); chỉ tính item chưa xem trong top-10, mức tăng còn từ 41,05% lên 51,75% (Welch p = 0,19).
+**Kết luận.** RPG có NDCG@10 cao nhất toàn tập (Hybrid 0,04548, OPQ 0,04194), trên AR-Rec (0,03097) và ItemKNN chọn trên validation (0,02971). Mọi mô hình trừ ItemKNN cấu hình mặc định dồn phần lớn top-10 vào nhóm head: 87,67% với AR-Rec, 83,70% với OPQ, 79,70% với Hybrid, 73,14% với SASRec-BCE và 71,07% với ItemKNN chọn trên validation, trong khi chỉ 43,32% nhãn test thuộc head. ItemKNN mặc định (k = 100, shrink = 0) phủ 98,38% catalog và đưa 72,48% vị trí vào long-tail nhưng NDCG@10 chỉ 0,02322; chọn k và shrink trên validation tăng NDCG@10 lên 0,02971 và giảm long-tail xuống 28,93%, tức ItemKNN đổi độ phủ long-tail lấy độ chính xác. Ở nhóm item đích có 0–5 tương tác train, mọi mô hình đều thấp: ItemKNN mặc định cao nhất (0,01805), Hybrid (0,00790) và ItemKNN chọn trên validation (0,00770) gần nhau, OPQ 0,00649. Hybrid tăng NDCG@10 tương đối 8,42% so với OPQ; mức tăng có ý nghĩa theo user (p = 4,00 × 10⁻⁹) nhưng chưa đạt ngưỡng 0,05 ở mức seed (Welch p = 0,062). Coverage tăng từ 41,58% lên 54,09% ở trung bình ba seed, nhưng khoảng theo seed chồng nhau (OPQ 34,09–51,50%, Hybrid 47,63–62,66%; Welch p = 0,14); chỉ tính item chưa xem trong top-10, mức tăng còn từ 41,05% lên 51,75% (Welch p = 0,19). So với PQ, đối chứng cùng cách lượng tử hóa, Hybrid cao hơn 0,00145 NDCG@10 (p theo user = 0,0089; Welch p = 0,080): mức tăng nằm ở item đích có 0–20 lượt train (xu hướng, p Holm ≥ 0,11), còn ở item trên 20 lượt và phân khúc 3 Hybrid không hơn PQ (mục [Đối chứng của Hybrid](#đối-chứng-của-hybrid-pq-và-text24)).
 
 ## Bảng so sánh chung
 
@@ -53,6 +53,8 @@ Lấy trung bình NDCG@10 qua các seed của từng mô hình cho từng user, 
 | ItemKNN (chọn trên validation) | −0,01224 | −11,72 | 1,18 × 10⁻³¹ |
 | SASRec-BCE | −0,01952 | −21,94 | 1,42 × 10⁻¹⁰⁵ |
 | AR-Rec | −0,01097 | −10,32 | 6,25 × 10⁻²⁵ |
+| RPG PQ | +0,00209 | 3,86 | 1,14 × 10⁻⁴ |
+| RPG text24 | +0,00035 | 0,62 | 0,536 |
 | **RPG Hybrid** | **+0,00353** | **5,89** | **4,00 × 10⁻⁹** |
 
 Ở mức lần train, Welch hai phía với ba seed mỗi mô hình cho p = 0,062 ở NDCG@10, 0,080 ở Recall@10, 0,143 ở Coverage@10 và 0,095 ở Long-tail@10; chỉ tính item chưa xem, p = 0,192 ở Coverage@10 và 0,097 ở Long-tail@10 (chưa hiệu chỉnh). Cả ba lượt Hybrid đều có NDCG@10 cao hơn cả ba lượt OPQ, song kiểm định ở mức seed vẫn ở trên ngưỡng 0,05 với cỡ mẫu này. Kết quả vẫn điều kiện trên một bộ ID cho mỗi mô hình. [Điểm từng seed và kiểm định](rq4_analysis.json)
@@ -107,6 +109,34 @@ Hybrid tăng NDCG@10 nhiều nhất ở nhóm 1 (+0,00707, p = 4,35 × 10⁻⁴)
 
 ![NDCG theo tần suất item đích và phân khúc user](figures/rq4_ndcg.png)
 
+## Đối chứng của Hybrid: PQ và text24
+
+Hybrid lấy 24 mã đầu từ PQ, nên chênh lệch Hybrid − OPQ gộp hai thay đổi: đổi cách lượng tử hóa (OPQ sang PQ) và thay 8 mã văn bản cuối bằng 8 mã hành vi. Mục này tách hai phần bằng hai đối chứng đã train trước đó: PQ (32 mã văn bản, 24 mã đầu trùng Hybrid; RQ1) và text24 (chỉ 24 mã đầu, bỏ hẳn 8 mã cuối, nên khác Hybrid cả về số mã lẫn đồ thị giải mã; PR `upgrade/hybrid-ids`). Ranking được xuất lại từ checkpoint của gói A và chấm bằng bộ chấm chung, không train thêm; NDCG@10 từng seed lệch tối đa 0,00035 so với số ghi lúc train (`experiments/log.csv`, dòng `rq4_pq_text24_rankings_s42-44`). PQ và text24 không vẽ trong hình trên.
+
+| Mô hình | Recall@10 | NDCG@10 | Coverage@10 | Long-tail@10 | Δ NDCG@10 so với OPQ (p theo user) |
+|---|---:|---:|---:|---:|---:|
+| RPG OPQ | 0,07277 | 0,04194 ± 0,00184 | (41,58 ± 8,96)% | (16,30 ± 2,02)% | – |
+| RPG PQ | 0,07521 | 0,04403 ± 0,00035 | (37,40 ± 5,69)% | (16,21 ± 1,43)% | +0,00209 (1,14 × 10⁻⁴) |
+| RPG text24 | 0,07238 | 0,04229 ± 0,00045 | (41,61 ± 4,02)% | (18,56 ± 0,88)% | +0,00035 (0,536) |
+| RPG Hybrid | **0,07946** | **0,04548 ± 0,00084** | (54,09 ± 7,74)% | (20,30 ± 2,42)% | +0,00353 (4,00 × 10⁻⁹) |
+
+So với PQ, Hybrid cao hơn 0,00145 NDCG@10 (p theo user = 0,0089; Welch theo seed p = 0,080) và 0,00425 Recall@10 (Welch p = 0,017). Coverage@10 của PQ thấp hơn OPQ, nên mức phủ thêm của Hybrid không đến từ PQ: Hybrid − PQ là +16,69 điểm phần trăm (Welch p = 0,044). Các p-value toàn tập chưa hiệu chỉnh. text24 thấp hơn PQ ở mọi nhóm dưới đây, tức bỏ 8 mã văn bản cuối làm giảm NDCG@10; chênh lệch Hybrid − text24 (+0,00319, p theo user = 5,25 × 10⁻⁹) vì vậy gộp tác động của mã hành vi với việc có thêm 8 mã, và PQ là đối chứng chính.
+
+**NDCG@10 theo nhóm.** Cột p là paired t-test theo user trên điểm trung bình seed; Holm hiệu chỉnh trên 8 nhóm (5 nhóm tần suất, 3 phân khúc) riêng cho cặp Hybrid − PQ. Cột cuối là khoảng min–max theo seed của Hybrid và PQ.
+
+| Nhóm | User | RPG OPQ | RPG PQ | RPG text24 | RPG Hybrid | Δ Hybrid − PQ | p | p (Holm) | Hybrid / PQ theo seed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Tần suất 0–5 | 6.197 | 0,00649 | 0,00663 | 0,00606 | **0,00790** | +0,00127 | 0,016 | 0,11 | 0,00720–0,00854 / 0,00585–0,00729 |
+| Tần suất 6–10 | 4.261 | 0,01299 | 0,01533 | 0,01428 | **0,01692** | +0,00160 | 0,063 | 0,25 | 0,01633–0,01750 / 0,01469–0,01598 |
+| Tần suất 11–15 | 2.538 | 0,03440 | 0,03604 | 0,03450 | **0,03904** | +0,00301 | 0,045 | 0,22 | 0,03814–0,04053 / 0,03582–0,03644 |
+| Tần suất 16–20 | 1.529 | 0,02894 | 0,02721 | 0,02608 | **0,03141** | +0,00421 | 0,027 | 0,16 | 0,02898–0,03496 / 0,02661–0,02790 |
+| Tần suất > 20 | 7.838 | 0,09069 | 0,09507 | 0,09185 | **0,09553** | +0,00045 | 0,73 | 1 | 0,09087–0,09867 / 0,09461–0,09571 |
+| Phân khúc 1 | 2.906 | 0,05372 | 0,05946 | 0,05866 | **0,06079** | +0,00133 | 0,45 | 1 | 0,06034–0,06120 / 0,05893–0,05981 |
+| Phân khúc 2 | 14.671 | 0,03185 | 0,03341 | 0,03262 | **0,03565** | +0,00224 | 3,54 × 10⁻⁴ | 0,0028 | 0,03491–0,03607 / 0,03273–0,03383 |
+| Phân khúc 3 | 4.786 | 0,06573 | **0,06720** | 0,06199 | 0,06629 | −0,00091 | 0,50 | 1 | 0,06392–0,06816 / 0,06437–0,07007 |
+
+Hai thay đổi tác động lên các nhóm khác nhau. Ở item đích có trên 20 lượt train và ở phân khúc 1, gần hết mức tăng Hybrid − OPQ đã có ở PQ (PQ − OPQ: +0,00438, p = 0,0012 và +0,00574, p = 0,0013; cả hai Holm 0,0097), còn Hybrid không khác PQ (p = 0,73 và 0,45). Ở item đích có 0–20 lượt train, Hybrid cao hơn PQ ở cả bốn nhóm (+0,00127 đến +0,00421), và phần này lớn hơn mức PQ − OPQ ở nhóm 0–5 (+0,00014, p = 0,71), 11–15 (+0,00163, p = 0,25) và 16–20 (−0,00174, p = 0,25); ở nhóm 6–10, PQ − OPQ (+0,00234, p = 0,0016) lớn hơn Hybrid − PQ. Ở nhóm 6–10, 11–15 và 16–20, cả ba seed Hybrid cao hơn cả ba seed PQ; ở nhóm 0–5, hai khoảng chạm nhau. Sau hiệu chỉnh Holm, chỉ phân khúc 2 còn p < 0,05 (0,0028), nên các chênh lệch Hybrid − PQ theo nhóm tần suất là xu hướng. Ở phân khúc 3, Hybrid thấp hơn PQ 0,00091 (p = 0,50). Mọi so sánh vẫn điều kiện trên một bộ ID cho mỗi mô hình. [Số liệu từng nhóm và Holm](rq4_analysis.json)
+
 ## Bổ sung RQ3 — Hub trong top-10
 
 Dùng đồ thị OPQ seed 42 để tính bậc vào, bỏ cạnh tự nối. Với mỗi sản phẩm, đếm số lần xuất hiện trong 223.630 vị trí top-10 test của từng mô hình. Spearman tính trên toàn catalog, gồm cả item không xuất hiện. Hai hàng dùng chung 20 hub có bậc vào cao nhất, chiếm 0,165% catalog.
@@ -122,7 +152,7 @@ Với OPQ seed 42, tỉ lệ vị trí của 20 hub gấp 2,61 lần phần củ
 
 ## Tái lập
 
-Đặt ranking và kết quả của bộ chấm chung theo cấu hình phân tích. Với RPG, xuất sáu lượt checkpoint về `experiments/rpg_ranking_export/{main_s42,main_s43,main_s44,hyb_s42,hyb_s43,hyb_s44}/test` bằng `scripts.run_rpg` với cờ `--checkpoint` và `--rankings-output`. Dùng `--sent_emb_model=x/hyb` cho các lượt lai. Chấm từng ranking bằng `src.evaluate --split test --ks 5 10` để tạo `metrics.json` và `per_user.csv`. [Cấu hình phân tích](../configs/rq4_analysis.yaml) · [Hướng dẫn xuất ranking](../docs/evaluation.md#xuất-ranking-test-từ-checkpoint-rpg)
+Đặt ranking và kết quả của bộ chấm chung theo cấu hình phân tích. Với RPG, xuất sáu lượt checkpoint về `experiments/rpg_ranking_export/{main_s42,main_s43,main_s44,hyb_s42,hyb_s43,hyb_s44}/test` bằng `scripts.run_rpg` với cờ `--checkpoint` và `--rankings-output`. Dùng `--sent_emb_model=x/hyb` cho các lượt lai. Hai đối chứng xuất thêm `pq_s42–44` với `--sent_emb_model=x/pq` và `text24_s42–44` với `--sent_emb_model=x/text24 --n_codebook=24`, dùng đúng checkpoint ghi trong `results/<run>.json` của gói A (thư mục `pq_s4x` có nhiều checkpoint; bản dùng là bản ngày 26/11). Chấm từng ranking bằng `src.evaluate --split test --ks 5 10` để tạo `metrics.json` và `per_user.csv`. [Cấu hình phân tích](../configs/rq4_analysis.yaml) · [Hướng dẫn xuất ranking](../docs/evaluation.md#xuất-ranking-test-từ-checkpoint-rpg)
 
 Tệp `adjacency.npy` lấy từ lượt dựng đồ thị OPQ seed 42 ở RQ3. SHA-256 của tệp được ghi trong báo cáo JSON để truy nguồn. Adjacency dựng lại ở môi trường khác (phiên bản PyTorch, CPU/GPU) có thể khác vài láng giềng, nên kiểm tra đầu vào so tổng bậc vào (2.408.099) và 20 hub kèm bậc vào với cấu hình. Khi hai đại lượng này khớp, số lần xuất hiện của 20 hub không đổi; Spearman tính trên toàn catalog có thể lệch nhẹ. Dùng `--artifacts-root` khi file ranking và adjacency nằm ngoài checkout đang chạy. Với AR-Rec và ItemKNN chọn trên validation, chạy cấu hình đã chọn và chấm như sau. `scripts.export_itemknn_rankings` dựng lại cấu hình trong `reports/arrec_vs_itemknn.json` và chỉ ghi ranking khi Recall/NDCG khớp số đã báo cáo; ItemKNN dùng phép tính float32 nên cần đúng phiên bản NumPy/SciPy trong `requirements.txt` (môi trường khác lệch khoảng 10⁻⁴). [Dựng adjacency tham chiếu](graph_hubness.md)
 

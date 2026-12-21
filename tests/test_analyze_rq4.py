@@ -8,7 +8,8 @@ import pytest
 from sklearn.exceptions import ConvergenceWarning
 
 from scripts.analyze_rq4 import (
-    METRICS, analyze, compare_training_seeds, exposure, graph_indegree, group_scores,
+    METRICS, add_holm, analyze, compare_training_seeds, exposure, graph_indegree, group_comparison_pairs,
+    group_scores, holm,
     cold_start_by_model, compare_in_group, format_p_value, load_model, reference_graph, seed_spread,
     segment_users, unseen_exposure,
 )
@@ -183,6 +184,7 @@ def test_analyze_uses_shared_scorer_and_checks_reference_graph(tmp_path):
     assert cold[0]["ndcg@10"]["other"] == pytest.approx(1 / 6)
     assert sum(g["users"] for g in report["segmentation"]["groups"]) == 3
     assert report["paired_t_test"]["comparisons"]["other"]["mean_difference"] == pytest.approx(-2 / 3)
+    assert "pair_comparisons" not in report
     assert report["hub_exposure"]["indegree_sum"] == 22
     # OPQ: item đã xem ở top-10 là 1 (user 1), 2–3 (user 2), 2–5 (user 3) -> 7/30 vị trí; còn lại phủ item 1–11.
     opq = report["models"]["opq"]
@@ -190,6 +192,13 @@ def test_analyze_uses_shared_scorer_and_checks_reference_graph(tmp_path):
                                                          "users_with_seen_item_in_top_10": 3}
     assert opq["metrics"]["coverage@10_unseen"]["mean"] == pytest.approx(11 / 12)
     assert cold[0]["ndcg@10_seed_range"] == {}
+    # Cặp so sánh thêm: có trong từng nhóm (kèm Holm) và ở toàn tập.
+    paired, _, _ = analyze({**config, "group_comparisons": [["other", "opq"]]}, processed, splits,
+                           artifacts_root=tmp_path)
+    assert paired["cold_start"]["groups"][0]["other_vs_opq"]["mean_difference"] == pytest.approx(-2 / 3)
+    assert paired["cold_start"]["groups"][0]["other_vs_opq"]["holm_family_size"] >= 1
+    assert paired["pair_comparisons"]["other_vs_opq"]["paired_t_test"]["mean_difference"] == pytest.approx(-2 / 3)
+    assert paired["pair_comparisons"]["other_vs_opq"]["seed_welch_t_test"] is None  # mỗi mô hình một lượt
     # Đổi một cạnh làm lệch bậc vào của hub: bị từ chối.
     changed = adjacency.copy()
     changed[2, 1] = 4
@@ -256,3 +265,27 @@ def test_group_seed_range_and_paired_comparison():
     left, right = {1: 0.5, 2: 0.3, 3: 0.0}, {1: 0.1, 2: 0.2, 3: 1.0}
     result = compare_in_group(mask, [1, 2, 3], left, right)
     assert result["users"] == 2 and result["mean_difference"] == pytest.approx(0.25)
+
+
+def test_holm_matches_step_down_and_keeps_input_order():
+    # Sắp tăng: 0,01 × 3 = 0,03; 0,02 × 2 = 0,04; 0,04 × 1 = 0,04 (không giảm so với bước trước).
+    assert holm([0.04, 0.01, 0.02]) == pytest.approx([0.04, 0.03, 0.04])
+    assert holm([0.5, 0.6]) == pytest.approx([1.0, 1.0])
+
+
+def test_group_comparison_pairs_and_holm_per_pair():
+    models = dict.fromkeys(("opq", "hybrid", "pq"))
+    config = {"reference_model": "opq", "seed_comparison_model": "hybrid",
+              "group_comparisons": [["hybrid", "pq"], ["pq", "opq"]]}
+    assert group_comparison_pairs(config, models) == [("hybrid", "opq"), ("hybrid", "pq"), ("pq", "opq")]
+    assert group_comparison_pairs({"reference_model": "opq"}, models) == []
+    for bad, message in (([["hybrid", "hybrid"]], "khác nhau"), ([["hybrid", "text24"]], "text24"),
+                         ([["hybrid", "pq"], ["hybrid", "pq"]], "trùng")):
+        with pytest.raises(ValueError, match=message):
+            group_comparison_pairs({**config, "group_comparisons": bad}, models)
+    groups = [{"hybrid_vs_pq": {"p_value": 0.01}}, {"hybrid_vs_pq": {"p_value": 0.04}},
+              {"hybrid_vs_pq": {"p_value": None}}, {"users": 1}]
+    add_holm([("hybrid", "pq")], groups)
+    assert [g["hybrid_vs_pq"].get("p_value_holm") for g in groups[:3]] == pytest.approx([0.02, 0.04, None])
+    assert groups[0]["hybrid_vs_pq"]["holm_family_size"] == 2
+    assert "hybrid_vs_pq" not in groups[3]

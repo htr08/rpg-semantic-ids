@@ -190,6 +190,43 @@ def compare_in_group(mask, users, left, right):
     return paired_t_test({u: left[u] for u in selected}, {u: right[u] for u in selected})
 
 
+def group_comparison_pairs(config, models):
+    """Các cặp (mô hình, đối chứng) so trong từng nhóm: cặp theo seed trước, rồi ``group_comparisons``."""
+    pairs = []
+    if config.get("seed_comparison_model"):
+        pairs.append((config["seed_comparison_model"], config["reference_model"]))
+    for pair in config.get("group_comparisons", []):
+        if len(pair) != 2 or pair[0] == pair[1]:
+            raise ValueError(f"group_comparisons cần hai mô hình khác nhau: {pair}")
+        pairs.append(tuple(pair))
+    unknown = sorted({name for pair in pairs for name in pair} - models.keys())
+    if unknown:
+        raise ValueError(f"group_comparisons nhắc mô hình không có trong models: {unknown}")
+    if len(set(pairs)) != len(pairs):
+        raise ValueError("group_comparisons có cặp trùng")
+    return pairs
+
+
+def holm(p_values):
+    """p-value hiệu chỉnh Holm–Bonferroni, giữ thứ tự đầu vào."""
+    order = np.argsort(p_values, kind="stable")
+    adjusted, running = [0.0] * len(p_values), 0.0
+    for rank, index in enumerate(order):
+        running = max(running, min(1.0, (len(p_values) - rank) * p_values[index]))
+        adjusted[index] = running
+    return adjusted
+
+
+def add_holm(pairs, groups):
+    """Hiệu chỉnh Holm riêng cho từng cặp, trên mọi nhóm tần suất và phân khúc có p-value."""
+    for left, right in pairs:
+        key = f"{left}_vs_{right}"
+        tested = [group[key] for group in groups if group.get(key, {}).get("p_value") is not None]
+        for result, adjusted in zip(tested, holm([result["p_value"] for result in tested]), strict=True):
+            result["p_value_holm"] = adjusted
+            result["holm_family_size"] = len(tested)
+
+
 def compare_training_seeds(models, comparison, reference):
     """Welch hai phía với một quan sát cho mỗi lần train, giữ cố định bộ ID mỗi mô hình."""
     left = models[comparison]["runs"].values()
@@ -305,6 +342,8 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
         model, scores = load_model(spec["runs"], users, inputs, artifacts_root=artifacts_root)
         add_unseen_metrics(model, split, context.head_items, n_items, artifacts_root=artifacts_root)
         model_reports[name] = {"label": spec["label"], **model}
+        if spec.get("in_figure", True) is False:
+            model_reports[name]["in_figure"] = False
         user_scores[name] = scores
         per_run = [load_scores([artifacts_root / path], None)[0] for path in spec["runs"].values()]
         run_scores[name] = [np.array([values[user] for user in users]) for values in per_run]
@@ -312,13 +351,15 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
     reference = config["reference_model"]
     comparison = config.get("seed_comparison_model")
 
+    pairs = group_comparison_pairs(config, model_reports)
+
     def annotate(group, mask):
-        """Khoảng theo seed và (nếu có) so sánh mô hình đối chiếu với mô hình tham chiếu trong nhóm."""
+        """Khoảng theo seed và các cặp so sánh trong nhóm (paired t-test theo user)."""
         spread = {name: seed_spread(values, mask) for name, values in run_scores.items()}
         group["ndcg@10_seed_range"] = {name: value for name, value in spread.items() if value is not None}
-        if comparison and group["users"] >= 2:
-            group[f"{comparison}_vs_{reference}"] = compare_in_group(
-                mask, users, user_scores[comparison], user_scores[reference])
+        if group["users"] >= 2:
+            for left, right in pairs:
+                group[f"{left}_vs_{right}"] = compare_in_group(mask, users, user_scores[left], user_scores[right])
         return group
 
     segments = [annotate({**profile, **group_scores(mask, scores)}, mask)
@@ -328,6 +369,7 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
     for group in cold_start["groups"]:
         upper = np.inf if group["max"] is None else group["max"]
         annotate(group, (frequencies >= group["min"]) & (frequencies <= upper))
+    add_holm(pairs, [*cold_start["groups"], *segments])
     paired = {
         name: paired_t_test(values, user_scores[reference])
         for name, values in user_scores.items() if name != reference
@@ -371,6 +413,20 @@ def analyze(config, processed_dir, splits_dir, *, artifacts_root=ROOT):
     }
     if config.get("seed_comparison_model"):
         report["seed_welch_t_test"] = compare_training_seeds(model_reports, config["seed_comparison_model"], reference)
+    if config.get("group_comparisons"):
+        # Toàn tập cho từng cặp: theo user (điểm trung bình seed) và theo lần train (Welch, khi đủ seed).
+        def seed_test(left, right):
+            if min(len(model_reports[name]["runs"]) for name in (left, right)) < 2:
+                return None
+            return compare_training_seeds(model_reports, left, right)
+
+        report["pair_comparisons"] = {
+            f"{left}_vs_{right}": {
+                "paired_t_test": paired_t_test(user_scores[left], user_scores[right]),
+                "seed_welch_t_test": seed_test(left, right),
+            }
+            for left, right in pairs
+        }
     return report, indegree, exposure_counts
 
 
@@ -405,6 +461,8 @@ def plot_results(output, report, indegree, exposure_counts):
         (axes[1], segments, segment_labels),
     ):
         for name, model in models.items():
+            if model.get("in_figure", True) is False:
+                continue
             axis.plot(range(len(groups)), [g["ndcg@10"][name] for g in groups], marker="o", label=model["label"])
         axis.set_xticks(range(len(groups)), labels)
         axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{100 * value:.1f}%".replace(".", ",")))
