@@ -70,6 +70,9 @@ experiments/*
 reports/*.pdf
 reports/*.docx
 reports/*.pptx
+# Ngoại lệ: bản PDF báo cáo cuối và slide được commit
+!reports/final_report.pdf
+!reports/slides.pdf
 
 # ===== File khóa tạm của Office =====
 ~$*
